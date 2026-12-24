@@ -4,9 +4,9 @@ A private Kali Linux desktop assistant for Sharu. Local Ollama models handle cha
 
 ## Browser option
 
-Run **python3 web_server.py** in this folder to open [Nila Web](http://localhost:17865/) on your laptop. Sign in with the same Google account to use your synced chats. The local server must be running before the link works. See [Nila Web setup](WEB.md) for the portable launcher and optional menu shortcut.
+Run `python3 web_server.py` in this folder to open [Nila Web](http://localhost:17865/) on your laptop. Sign in with the same Google account to use your synced chats. The local server must be running before the link works. See [Nila Web setup](WEB.md) for the portable launcher and optional menu shortcut.
 
-## Mudhal murai setup
+## First-time setup
 
 **Kali package.** Save the supplied package in Downloads, then run these commands as your usual desktop user.
 
@@ -16,7 +16,7 @@ sudo apt install ./Nila-Desktop.deb
 nila-desktop
 ```
 
-**From this private repository.** Download the source ZIP, extract it and open a terminal in the folder containing this guide. For Kali with the dependencies already installed, run **bash start.sh**. To install a menu launcher from this source, use the following commands.
+**From this private repository.** Download the source ZIP, extract it and open a terminal in the folder containing this guide. For Kali with the dependencies already installed, run `bash start.sh`. To install a menu launcher from this source, use the following commands.
 
 ```bash
 bash build-deb.sh
@@ -24,20 +24,74 @@ sudo apt install ./Nila-Desktop.deb
 nila-desktop
 ```
 
-1. **Continue with Google** click pannunga. Default browser-la unga Firebase project owner Gmail account select pannunga. Login-ku internet venum. Allow pop-ups for the temporary localhost page if asked. After sign-in, close that browser tab.
-2. **Models & tools** open pannunga. Ollama illaina **Install Ollama** click pannunga. Read the terminal prompt. The [official Linux installer](https://docs.ollama.com/linux) may require sudo, and may create a local system service. Enter your password only in your own terminal. If already installed, skip this step.
-3. **Refresh** click pannunga. Service off-a irundha **Start Ollama**, then **Refresh**. If the desktop terminal doesn't launch, run **bash /usr/share/nila-desktop/setup-ollama.sh** for the installed package or **bash setup-ollama.sh** in this folder.
-4. **Chat · qwen3:1.7b** download pannunga (about 1.4 GB for the model). Existing local chat models work too. Select the model and click **Done**. First reply-ku konjam time aagum.
-5. Reply language **Auto**, **Tanglish**, **தமிழ்** or **English** choose pannalaam. Try “Subnet mask-na enna? Simple example sollu.” App menu-la **Nila Desktop** search panni thirumba open pannalaam.
+1. Click **Continue with Google** and select the Google account that owns the Firebase project. Sign-in requires internet access. Allow pop-ups for the temporary localhost page if prompted. Close the browser tab after signing in.
+2. Open **Models & tools**. If Ollama is missing, click **Install Ollama** and review the terminal prompt. The [official Linux installer](https://docs.ollama.com/linux) may request `sudo` and create a system service. Enter your password only in your own terminal. If the terminal fails to open, run `bash /usr/share/nila-desktop/setup-ollama.sh` for the installed package or `bash setup-ollama.sh` from this folder.
+3. Click **Refresh**. If the service is stopped, click **Start Ollama**, then **Refresh** again.
+4. Download **Chat · qwen3:1.7b** (about 1.4 GB) or select an existing local chat model. Click **Done**. The first reply may take a little longer while Ollama loads the model.
+5. Choose **Auto**, **Tanglish**, **Tamil** or **English** for replies. Try “What is a subnet mask? Explain it with a simple example.” To reopen the app, search for **Nila Desktop** in the applications menu.
 
 ## Features
 
 - Streaming replies, stop, edit or regenerate in a new branch, Markdown and code copy, read aloud, writing canvas and text or PDF exports.
 - Search, rename, pin, delete, project folders, temporary chats and a manually editable memory in Settings.
 - Drag in supported documents and pictures, paste a screenshot, chat with the selected local vision model and optionally create pictures through ComfyUI.
-- The **[tools guide](TOOLS.md)** covers limits and dependencies for optional image creation, microphone dictation and Web search. In the installed app, run **bash /usr/share/nila-desktop/enable-web.sh** in your terminal to enable optional search. No paid model API is required.
+- See the [tools guide](TOOLS.md) for image creation, microphone dictation and file limits. See [Web search and updates](#web-search-and-updates) for current information and version checks. No paid model API is required.
 - Ctrl+N starts a chat. Ctrl+K searches. Ctrl+B toggles the sidebar. Ctrl+O attaches files. Ctrl+, opens Settings. Shift+Enter adds a new line. Esc stops a reply.
 - ChatGPT-specific hosted models, voice calls, video generation, scheduled agents, connectors and managed deep research are not included. Nila never runs commands or programs written by the model.
+
+## Web search and updates
+
+A downloaded model does not automatically learn about new events. Use **Web** for current information, update a model when a new revision is available, and update Ollama to get changes to the software that runs your models.
+
+### Search the web for one question
+
+**One-time setup.** For the installed Kali package, run this command as your usual desktop user, without `sudo`.
+
+```bash
+bash /usr/share/nila-desktop/enable-web.sh
+```
+
+If you run Nila from source, use `bash enable-web.sh` in the repository folder instead. The script installs the optional `ddgs` search library in a private Python environment. If Python reports that `venv` is missing, run `sudo apt install python3-venv` and retry the setup.
+
+1. Restart Nila Desktop or the portable [Nila Web launcher](WEB.md), whichever you use. If you run the browser version directly from source, start it with `~/.local/share/nila/web-venv/bin/python web_server.py` so it can load the search library.
+2. Connect to the internet, open a chat and click **Web** next to the message box. Try “What changed in the latest Kali Linux release? Include the release date and official source.”
+3. Open the source links below the answer and check each page’s publication date. Nila uses search result snippets, which may be incomplete or outdated. **Web turns off after each message.** Click it again for another search.
+
+You can also ask about recent cybersecurity news, new technology, software versions, local weather or current events. A search supplies context for that reply without retraining the model.
+
+**Privacy.** Search providers receive the question you type when **Web** is on. Nila keeps attachment contents out of the search query. Leave out passwords, private logs and personal details, even in a temporary chat.
+
+### Update a local model
+
+Run `ollama ls` to see installed model names and tags. To update the suggested chat model, run the following command with Ollama running and internet access available.
+
+```bash
+ollama pull qwen3:1.7b
+```
+
+For photo and screenshot analysis, use `ollama pull qwen3-vl:2b`. [Pulling the same tag](https://docs.ollama.com/api/pull) downloads any missing files for that revision. To switch to a new tag, pull it by name. In **Models & tools**, click **Refresh** on desktop or **Refresh models** in the browser, then select the model.
+
+### Update Ollama on Kali Linux
+
+Check the installed version with `ollama --version`. If you used the [official Linux installer](https://docs.ollama.com/linux#updating), review the [install script](https://ollama.com/install.sh) before running it again. It can request administrator privileges.
+
+```bash
+curl -fsSL https://ollama.com/install.sh | sh
+ollama --version
+```
+
+If you installed Ollama through a package manager, use that package manager to update it. Updating Ollama leaves the Nila application and downloaded model versions unchanged.
+
+### Offline use and future ideas
+
+Downloaded models can answer offline while your Nila session is valid and **Web** is off. Sign-in, token renewal, Firebase backup, web searches and downloads require internet access. If the session expires while offline, reconnect to sign in again.
+
+Nila currently leaves searches and updates under your control. The following ideas are **not implemented**.
+
+- Daily update checks and notifications for new models and software releases.
+- Optional automatic web searches for time-sensitive questions.
+- A cybersecurity news feed with links to original sources.
+- Automatic fallback to local answers when a search loses connectivity.
 
 ## Privacy and storage
 
