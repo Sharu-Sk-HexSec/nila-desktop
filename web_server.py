@@ -350,13 +350,26 @@ def install_launcher():
     print("Installed a personal Nila Web menu shortcut.")
 
 
+def trusted_site(value):
+    if not re.fullmatch(r"https://[a-z][a-z0-9-]{0,62}\.onrender\.com",value):
+        raise argparse.ArgumentTypeError("Use the exact Nila HTTPS origin on Render, without a path.")
+    return value
+
+
 def main():
+    global HOSTED
     os.umask(0o077)
     parser=argparse.ArgumentParser(description="Nila Web for Kali Linux")
     parser.add_argument("--no-browser",action="store_true")
+    parser.add_argument("--site",type=trusted_site,help="Optional single trusted Nila Render origin for this session")
     parser.add_argument("--check",action="store_true",help="Check files and Ollama without starting the website")
     parser.add_argument("--install",action="store_true",help="Add Nila Web to the application menu for your own login")
     args=parser.parse_args()
+    if args.site:
+        if HOSTED:
+            SOURCES.discard(HOSTED)
+        HOSTED=args.site
+        SOURCES.add(HOSTED)
     if args.check:
         for file in set(ASSETS.values()):
             if not asset(file):
@@ -379,13 +392,13 @@ def main():
             if obj.get("config")==vault.CONFIG and obj.get("app")=="Nila Web":
                 print("Nila Web is already running at "+ORIGIN)
                 if not args.no_browser:
-                    webbrowser.open(ORIGIN)
+                    webbrowser.open(HOSTED or ORIGIN)
                 return
         raise SystemExit("Can't bind localhost port 17865. Run Nila Web from your normal Kali session and check that the port is available.") from None
     print("Nila Web  "+ORIGIN+"   |   Stop with Ctrl+C",flush=True)
     with server:
         if not args.no_browser:
-            threading.Timer(.3,webbrowser.open,args=(ORIGIN,)).start()
+            threading.Timer(.3,webbrowser.open,args=(HOSTED or ORIGIN,)).start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

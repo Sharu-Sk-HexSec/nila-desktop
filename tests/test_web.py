@@ -68,6 +68,16 @@ class BrowserTests(TestCase):
             self.assertTrue(payload)
         self.assertEqual(request("GET","/../vault.py")[0],404)
 
+    def test_optional_origin_is_explicit(self):
+        import argparse
+        self.assertEqual(server.SOURCES,{server.ORIGIN})
+        value="https://example.onrender.com"
+        self.assertEqual(server.trusted_site(value),value)
+        for bad in ("*", "http://example.onrender.com", "https://non-owner.net", value+"/path",value+".example.org"):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                server.trusted_site(bad)
+        self.assertEqual(request("OPTIONS","/api/chat",origin=value)[0],403)
+
     def test_gate(self):
         for route in ("save","load","chat","image","stop","file","picture","models","pull"):
             self.assertEqual(request("POST","/api/"+route,auth=False)[0],401)
