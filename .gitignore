@@ -16,3 +16,7 @@ __pycache__/
 firebase-debug.log
 .firebase/
 *.pyz
+
+# Only the rules template belongs in the public repository.
+/database.rules.json
+/database.rules.local*.json

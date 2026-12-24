@@ -1,0 +1,19 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "vault": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.email_verified === true && auth.token.email === '__OWNER_EMAIL__' && auth.token.firebase.sign_in_provider === 'google.com'",
+        "key": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.email_verified === true && auth.token.email === '__OWNER_EMAIL__' && auth.token.firebase.sign_in_provider === 'google.com' && !data.exists() && newData.exists()",
+          ".validate": "newData.isString() && newData.val().length === 44"
+        },
+        "history": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.email_verified === true && auth.token.email === '__OWNER_EMAIL__' && auth.token.firebase.sign_in_provider === 'google.com'",
+          ".validate": "newData.isString() && newData.val().length <= 7000000"
+        }
+      }
+    }
+  }
+}

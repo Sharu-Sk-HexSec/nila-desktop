@@ -1143,7 +1143,7 @@ class Workspace(Scene):
 
     def settings(self):
         d,l=dialog(self,"Settings & memory",530)
-        l.addWidget(label("Sharu   ·   "+vault.OWNER,15,MUTED))
+        l.addWidget(label("Sharu   ·   "+(self.account.email or "Verified owner"),15,MUTED))
         row=box("h",gap=10)
         row.addWidget(label("Reply language",15,INK,True))
         lang=combo(LANGS,self.prefs["language"])

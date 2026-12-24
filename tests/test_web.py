@@ -61,7 +61,7 @@ class BrowserTests(TestCase):
         self.assertEqual(len(ids),len(set(ids)))
         js=server.asset("app.js").decode()
         self.assertFalse(set(re.findall(r"\$\('([\w-]+)'\)",js))-set(ids))
-        self.assertNotIn(vault.OWNER,js)
+        self.assertNotRegex(js, r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
         for path in server.ASSETS:
             status,payload=request("GET",path)
             self.assertEqual(status,200,path)
@@ -85,6 +85,20 @@ class BrowserTests(TestCase):
         self.assertEqual(request("GET","/",host="example.net")[0],403)
         with mock.patch("vault.verified",side_effect=vault.Problem("Denied")):
             self.assertEqual(request("POST","/api/load")[0],403)
+
+    def test_non_owner_cannot_open_local_tools_directly(self):
+        claims = {"iss":"https://securetoken.google.com/"+vault.CONFIG["projectId"],
+                  "aud":vault.CONFIG["projectId"],"email":"other@example.invalid",
+                  "email_verified":True,"firebase":{"sign_in_provider":"google.com"},
+                  "sub":"other","exp":time.time()+300,"auth_time":time.time()-2}
+        with mock.patch.object(server, "ACCOUNTS", {}), \
+                mock.patch("vault.id_token.verify_firebase_token", return_value=claims), \
+                mock.patch("vault.requests.request", return_value=mock.Mock(status_code=403)), \
+                mock.patch("web_server.current_models") as models:
+            for action in ("models", "load", "chat", "file", "image", "pull"):
+                self.assertEqual(request("POST", "/api/"+action)[0], 403)
+            self.assertEqual(server.ACCOUNTS, {})
+            models.assert_not_called()
 
     def test_desktop_compatibility(self):
         with tempfile.TemporaryDirectory() as tmp:

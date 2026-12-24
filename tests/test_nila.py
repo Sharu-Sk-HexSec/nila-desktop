@@ -23,29 +23,60 @@ font.setPixelSize(15)
 APP.setFont(font)
 APP.setStyleSheet(nila.QSS)
 SAMPLE={"iss":"https://securetoken.google.com/"+vault.CONFIG["projectId"],
-        "aud":vault.CONFIG["projectId"],"email":vault.OWNER,"email_verified":True,
+        "aud":vault.CONFIG["projectId"],"email":"owner@example.invalid","email_verified":True,
         "firebase":{"sign_in_provider":"google.com"},"sub":"abc123","exp":time.time()+3000,"auth_time":time.time()-2}
 
 
 class OwnerTests(unittest.TestCase):
     def test_owner(self):
         self.assertEqual(vault.check(SAMPLE),"abc123")
-        for k,v in (("email","other@example.com"),("email_verified",False),("sub",""),
+        for k,v in (("email",""),("email_verified",False),("sub",""),
                     ("iss","untrusted"),("exp",1),("aud","other"),("firebase",{"sign_in_provider":"anonymous"})):
             with self.subTest(k=k), self.assertRaises(engine.Problem):
                 vault.check({**SAMPLE,k:v})
         with self.assertRaises(engine.Problem):
             vault.check(SAMPLE,"other")
+
+    def test_private_owner_permission(self):
+        response = mock.Mock(status_code=200, headers={})
+        response.json.return_value = None
+        with mock.patch("vault.id_token.verify_firebase_token", return_value=SAMPLE), \
+                mock.patch("vault.requests.request", return_value=response) as api:
+            self.assertEqual(vault.verified("token"), ("abc123", SAMPLE["exp"], SAMPLE["email"]))
+            self.assertEqual(api.call_args.args, ("GET", vault.DB + "/vault/abc123/access.json"))
+            self.assertEqual(api.call_args.kwargs["params"], {"auth": "token"})
+            self.assertFalse(api.call_args.kwargs["allow_redirects"])
+            self.assertEqual(api.call_count, 1)
+
+    def test_other_account_and_unavailable_rules_are_denied(self):
+        other = {**SAMPLE, "email":"another@example.invalid", "sub":"other"}
+        with mock.patch("vault.id_token.verify_firebase_token", return_value=other), \
+                mock.patch("vault.requests.request") as api:
+            for status in (401, 403, 503):
+                api.return_value.status_code = status
+                with self.subTest(status=status), self.assertRaises(engine.Problem):
+                    vault.verified("token")
+            api.side_effect = vault.requests.ConnectionError()
+            with self.assertRaises(engine.Problem):
+                vault.verified("token")
+
+    def test_invalid_identity_never_reaches_database(self):
+        with mock.patch("vault.id_token.verify_firebase_token", return_value=SAMPLE), \
+                mock.patch("vault.requests.request") as api:
+            with self.assertRaises(engine.Problem):
+                vault.verified("token", "different-user")
+            api.assert_not_called()
+
     def test_offline_signin_denied(self):
         with mock.patch("vault.HTTPServer",side_effect=PermissionError),self.assertRaises(engine.Problem):
             vault.sign_in(lambda _:None,threading.Event())
     def test_rules(self):
-        rules=json.loads(Path("database.rules.json").read_text())["rules"]
+        rules=json.loads(Path("database.rules.example.json").read_text())["rules"]
         self.assertFalse(rules[".read"])
         self.assertFalse(rules[".write"])
         node=rules["vault"]["$uid"]
         for rule in [node[".read"],node["key"][".write"],node["history"][".write"]]:
-            for part in ("auth.uid === $uid",vault.OWNER,"email_verified === true","google.com"):
+            for part in ("auth.uid === $uid","auth.token.email === '__OWNER_EMAIL__'","email_verified === true","google.com"):
                 self.assertIn(part,rule)
     def test_stream(self):
         frames=[{"message":{"content":"Vanakkam"},"done":False},{"message":{"content":"!"},"done":True}]

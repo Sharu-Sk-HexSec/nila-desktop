@@ -23,14 +23,14 @@ CONFIG = {"apiKey":"AIzaSyD9J3vzhXQAwEfFH7lqfS4UKFYYrdKbxIM",
           "projectId":"nila-desktop","authDomain":"nila-desktop.firebaseapp.com",
           "appId":"1:438627551335:web:b8e8c3547b4fc4dc592cc2"}
 DB = "https://nila-desktop-default-rtdb.asia-southeast1.firebasedatabase.app"
-OWNER = "owner@example.invalid"
 
 
 def check(claims, uid=None):
     sub = claims.get("sub", "")
     if not (claims.get("iss") == "https://securetoken.google.com/" + CONFIG["projectId"]
             and claims.get("aud") == CONFIG["projectId"]
-            and claims.get("email") == OWNER and claims.get("email_verified") is True
+            and isinstance(claims.get("email"), str) and "@" in claims["email"]
+            and claims.get("email_verified") is True
             and claims.get("firebase", {}).get("sign_in_provider") == "google.com"
             and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", sub)
             and (uid is None or sub == uid)
@@ -43,7 +43,13 @@ def check(claims, uid=None):
 def verified(token, uid=None):
     try:
         claims = id_token.verify_firebase_token(token, Request(), audience=CONFIG["projectId"])
-        return check(claims, uid), claims["exp"]
+        subject = check(claims, uid)
+        # A verified Google account is necessary but insufficient. The published
+        # database rules check the private owner address and the matching UID.
+        # Probe an empty child of the protected vault, never the key or chats.
+        # Authorize before any desktop session or browser API can be used.
+        Vault(subject, token, "", claims["exp"]).remote("access")
+        return subject, claims["exp"], claims["email"]
     except Problem:
         raise
     except Exception:
@@ -91,10 +97,10 @@ def sign_in(emit, stop):
                 token, refresh = data["token"], data["refresh"]
                 if not isinstance(token, str) or not isinstance(refresh, str) or not refresh:
                     raise ValueError()
-                uid, expiry = verified(token)
+                uid, expiry, email = verified(token)
                 if stop.is_set():
                     raise ValueError()
-                result.append((uid, token, refresh, expiry))
+                result.append((uid, token, refresh, expiry, email))
                 self.answer(200)
             except (ValueError, KeyError, TypeError, Problem) as e:
                 if isinstance(e, Problem):
@@ -141,7 +147,8 @@ def empty():
 
 
 class Vault:
-    def __init__(self, uid, token, refresh, expiry):
+    def __init__(self, uid, token, refresh, expiry, email=""):
+        self.email = email
         self.uid, self.token, self.refresh, self.expiry = uid, token, refresh, expiry
         self.root = HOME / uid
         self.path = self.root / "history.bin"
@@ -160,7 +167,7 @@ class Vault:
                         timeout=12, allow_redirects=False)
                 raw.raise_for_status()
                 data = raw.json()
-                _, expiry = verified(data["id_token"], self.uid)
+                _, expiry, _ = verified(data["id_token"], self.uid)
                 self.token, self.refresh, self.expiry = data["id_token"], data["refresh_token"], expiry
             except Exception:
                 raise Problem("Session refresh failed. Reconnect and sign in again.") from None

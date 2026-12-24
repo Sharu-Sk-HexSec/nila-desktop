@@ -57,7 +57,7 @@ def owner(token):
             ACCOUNTS.pop(stale)
         if token in ACCOUNTS:
             return ACCOUNTS[token]
-    uid, expiry = vault.verified(token)
+    uid, expiry, _ = vault.verified(token)
     account = vault.Vault(uid, token, "", expiry)
     # The desktop's pending encrypted file belongs exclusively to the desktop.
     # The browser only reads committed cloud versions, never writes that file.

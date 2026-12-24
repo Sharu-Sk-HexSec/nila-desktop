@@ -16,7 +16,7 @@ sudo apt install ./Nila-Desktop.deb
 nila-desktop
 ```
 
-**From this private repository.** Download the source ZIP, extract it and open a terminal in the folder containing this guide. For Kali with the dependencies already installed, run `bash start.sh`. To install a menu launcher from this source, use the following commands.
+**From this repository.** Download the source ZIP, extract it and open a terminal in the folder containing this guide. For Kali with the dependencies already installed, run `bash start.sh`. To install a menu launcher from this source, use the following commands.
 
 ```bash
 bash build-deb.sh
@@ -95,7 +95,9 @@ Nila currently leaves searches and updates under your control. The following ide
 
 ## Privacy and storage
 
-**Keep this repository and installer private.** This app is configured for the Nila Desktop Firebase project. Google sign-in uses a random, short-lived localhost callback and in-memory credentials. The desktop checks signed Firebase ID tokens, provider, issuer, project and verified owner email. Realtime Database rules independently enforce that same owner and the matching user ID. User registration at Google/Firebase alone does not grant access to Nila. Do not add service account files or passwords. The Firebase web configuration identifies the app and carries no admin privileges.
+**Public source, single-owner access.** Google sign-in uses a random, short-lived localhost callback and in-memory credentials. Nila verifies the signed Firebase ID token, provider, issuer, project and email verification status. The deployed Realtime Database rules check the owner’s email and matching user ID. Before unlocking local tools, the app checks permission to read an empty child of that protected account. If Firebase denies access or cannot be reached, sign-in fails. The email shown in Settings comes from the signed-in session.
+
+The existing installation uses the published rules and needs no changes. For maintenance, [database.rules.example.json](database.rules.example.json) is a template. Copy it to the ignored `database.rules.json` and replace `__OWNER_EMAIL__` privately before deploying rules. Keep that file, personalized installers and credentials out of Git. Never publish the placeholder as your live rules. The Firebase web configuration identifies the app and carries no admin privileges.
 
 You need internet at sign-in, for token renewal and for backup. Model requests go to 127.0.0.1:11434. Nila rejects models marked as remote or cloud. Avoid exposing Ollama or ComfyUI to a network. They operate independently of the Nila account lock. Do not share your Linux login.
 
@@ -111,6 +113,6 @@ Use **Temporary** for an unsaved chat without memory. Wait for **Synced** before
 python3 -m unittest discover -s tests -v
 ```
 
-Tests use temporary local profiles and simulated Ollama, ComfyUI and Firebase responses. They do not sign in or download models. The matching Firebase configuration and Realtime Database security rules are included here for review. The desktop application requires no public hosting.
+Tests use temporary local profiles and simulated Ollama, ComfyUI and Firebase responses. They do not sign in or download models. The desktop application requires no public hosting.
 
 To remove the installed launcher and program, run **sudo apt remove nila-desktop**. This leaves the encrypted user profile, Firebase data, optional tools, Ollama and downloaded models in place.
