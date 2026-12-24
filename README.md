@@ -2,6 +2,10 @@
 
 A private Kali Linux desktop assistant for Sharu. Local Ollama models handle chat. Firebase unlocks the app and syncs history. The desktop interface uses warm cream, forest green, coral and a frosted login card.
 
+## Browser option
+
+Run **python3 web_server.py** in this folder to open [Nila Web](http://localhost:17865/) on your laptop. Sign in with the same Google account to use your synced chats. The local server must be running before the link works. See [Nila Web setup](WEB.md) for the portable launcher and optional menu shortcut.
+
 ## Mudhal murai setup
 
 **Kali package.** Save the supplied package in Downloads, then run these commands as your usual desktop user.

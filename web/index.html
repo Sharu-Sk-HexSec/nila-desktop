@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nila · Personal AI</title>
+<meta name="theme-color" content="#F3EADB"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./app.css">
+<script defer src="./scenery.js"></script><script defer src="./vault.js"></script><script defer src="./app.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="logo" viewBox="0 0 48 48"><path d="M22 3A21.5 21.5 0 1 0 45 27 18.5 18.5 0 0 1 22 3" fill="#2D493B" stroke="none"/><circle cx="34" cy="12" r="8" fill="#FF7F50" stroke="none"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7"/><path d="m16 16 5 5"/></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7 4.6 16.5 10"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-13-4 16"/></symbol>
+<symbol id="image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.7"/><path d="m4 18 5-4 3 2 5-5 4 4"/></symbol>
+<symbol id="clip" viewBox="0 0 24 24"><path d="m20 11-9 9a5.5 5.5 0 1 1-8-8l10-10a4 4 0 0 1 6 6L9 18a2.4 2.4 0 0 1-3-3l9-9"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/></symbol>
+<symbol id="web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M4 7h7m5 0h4M4 17h4m5 0h7"/><circle cx="13.5" cy="7" r="2.5"/><circle cx="10.5" cy="17" r="2.5"/></symbol>
+<symbol id="speech" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="out" viewBox="0 0 24 24"><path d="M9 4H4v16h5m7-13 5 5-5 5m-6-5h11"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="m3 10 18-7-7 18-3-8-8-3zm8 3L21 3"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V3H3v12h2"/></symbol>
+<symbol id="bubble" viewBox="0 0 24 24"><path d="M3 16V7q0-3 3-3h12q3 0 3 3v8q0 3-3 3H9l-6 3z"/></symbol>
+<symbol id="again" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><path stroke-width="3.4" d="M5 12h.05M12 12h.05M19 12h.05"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="M4 15 16 3l5 5L9 20l-6 1zM13 6l5 5"/></symbol>
+</svg>
+<canvas id="landscape" aria-hidden="true"></canvas>
+<main id="welcome">
+ <header class="brand"><svg><use href="#logo"/></svg>Nila</header>
+ <section class="glass welcome-card">
+  <div class="row spread"><svg class="welcome-logo"><use href="#logo"/></svg><span class="row small"><svg><use href="#lock"/></svg>Private access</span></div>
+  <h1>Vanakkam</h1>
+  <p id="intro">Sign in to open your personal AI workspace and pick up your saved chats.</p>
+  <button id="signin" class="primary" disabled><svg viewBox="0 0 24 24" class="google" aria-hidden="true"><circle cx="12" cy="12" r="11.6" fill="#fff" stroke="none"/><g fill="none" stroke-width="3.6" stroke-linecap="butt"><path d="M6 7a8 8 0 0 1 11.6-.6" stroke="#ea4335"/><path d="M6 6.9a8 8 0 0 0-1 9.1" stroke="#fbbc05"/><path d="M5 16a8 8 0 0 0 12.4 2" stroke="#34a853"/><path d="M17 18.3a8 8 0 0 0 2.8-6.7H12" stroke="#4285f4"/></g></svg><span>Continue with Google</span></button>
+  <div id="authNote" class="status" role="status">Preparing Google sign-in…</div>
+  <div id="help" hidden><button id="retry">Retry connection</button> <a href="http://localhost:17865/" target="_blank" rel="noreferrer">Open locally</a></div>
+  <div class="row small"><svg><use href="#cube"/></svg>Local AI with Ollama</div>
+ </section>
+</main>
+<div id="app" hidden>
+ <button class="shade" id="shade" aria-label="Hide sidebar"></button>
+ <aside>
+  <div class="row spread"><div class="brand"><svg><use href="#logo"/></svg>Nila</div><button id="collapse" class="icon" title="Hide sidebar" aria-label="Hide sidebar"><svg><use href="#menu"/></svg></button></div>
+  <button class="primary" id="new"><svg><use href="#plus"/></svg>New chat</button>
+  <label class="search"><svg><use href="#search"/></svg><input type="search" id="query" placeholder="Search chats" aria-label="Search chats"></label>
+  <div class="row spread"><label for="projects" class="small">Projects</label><button class="icon" id="projectAdd" title="New project" aria-label="New project"><svg><use href="#plus"/></svg></button></div>
+  <select id="projects" aria-label="Filter by project"></select>
+  <nav id="recent" aria-label="Chat history"></nav>
+  <button class="flat" id="tools"><svg><use href="#cube"/></svg>Models &amp; tools</button>
+  <div class="row profile"><span class="avatar">Me</span><div><b id="profileName">Owner</b><button id="sync" type="button" title="Reload synced chats">Synced</button></div><button class="icon" id="settingsBtn" aria-label="Settings and memory" title="Settings and memory"><svg><use href="#settings"/></svg></button><button class="icon" id="logout" aria-label="Sign out" title="Sign out"><svg><use href="#out"/></svg></button></div>
+ </aside>
+ <main id="workspace">
+  <header class="row top">
+    <button id="expand" class="icon" aria-label="Open sidebar" title="Open sidebar"><svg><use href="#menu"/></svg></button>
+    <button id="model" class="chip"><svg><use href="#cube"/></svg><span>Models</span></button>
+    <div class="flex"></div>
+    <button id="temp" class="flat" title="Temporary chat" aria-label="Temporary chat" aria-pressed="false"><svg><use href="#clock"/></svg><span>Temporary</span></button>
+    <button id="canvasBtn" class="icon" title="Writing canvas" aria-label="Writing canvas"><svg><use href="#note"/></svg></button>
+    <button id="options" class="icon" aria-label="Chat actions" title="Chat actions"><svg><use href="#more"/></svg></button>
+  </header>
+  <section id="desk" class="empty">
+   <div id="greeting"><svg><use href="#logo"/></svg><h1>Vanakkam</h1><p>What would you like to work on?</p></div>
+   <section id="feed" aria-label="Conversation" tabindex="0"></section>
+   <div class="compose-wrap">
+    <form id="composer">
+      <div id="attachments"></div>
+      <textarea id="prompt" placeholder="Ask Nila anything…" maxlength="8000" aria-label="Message Nila" rows="2"></textarea>
+      <div class="row bar">
+       <button id="attach" class="icon" type="button" title="Attach local files" aria-label="Attach local files"><svg><use href="#clip"/></svg></button><input type="file" id="picker" multiple hidden>
+       <select id="mode" aria-label="Task"><option value="General">Chat</option><option>Study</option><option>Write</option><option>Code</option><option>Plan</option><option value="image">Image</option></select>
+       <button id="webBtn" class="flat" type="button" title="Search the web for the next question" aria-label="Web search" aria-pressed="false"><svg><use href="#web"/></svg><span>Web</span></button>
+       <div class="flex"></div>
+       <select id="language" aria-label="Reply language"><option>Auto</option><option>Tanglish</option><option>தமிழ்</option><option>English</option></select>
+       <button id="micBtn" class="icon" type="button" title="Local dictation" aria-label="Local dictation"><svg><use href="#mic"/></svg></button>
+       <button id="sendBtn" class="icon send" type="submit" title="Send" aria-label="Send"><svg><use href="#send"/></svg></button>
+      </div>
+    </form>
+    <div id="shortcuts">
+      <button data-mode="Study"><svg><use href="#book"/></svg>Study</button>
+      <button data-mode="Code"><svg><use href="#code"/></svg>Write code</button>
+      <button id="summary"><svg><use href="#note"/></svg>Summarize</button>
+      <button data-mode="image"><svg><use href="#image"/></svg>Create image</button>
+    </div>
+   </div>
+  </section>
+  <footer>Check important answers. <span>Enter to send · Shift + Enter for a new line</span></footer>
+ </main>
+</div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dialog"><header class="row spread"><h2 id="heading"></h2><button class="icon" id="dismiss" title="Close" aria-label="Close"><svg><use href="#close"/></svg></button></header><section id="body"></section></dialog>
+<noscript>Enable JavaScript in your browser to sign in to Nila.</noscript>
+</body>
+</html>
