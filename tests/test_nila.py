@@ -1,0 +1,232 @@
+import copy
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import time
+import threading
+import unittest
+from unittest import mock
+import zipfile
+
+os.environ["QT_QPA_PLATFORM"]="offscreen"
+from PyQt6.QtCore import QTimer, Qt
+from PyQt6.QtWidgets import QApplication, QDialog, QFileDialog, QPushButton
+from PyQt6.QtGui import QFont, QImage
+from PyQt6.QtTest import QTest
+import engine, vault, nila
+
+APP=QApplication.instance() or QApplication([])
+font=QFont("Lato")
+font.setPixelSize(15)
+APP.setFont(font)
+APP.setStyleSheet(nila.QSS)
+SAMPLE={"iss":"https://securetoken.google.com/"+vault.CONFIG["projectId"],
+        "aud":vault.CONFIG["projectId"],"email":vault.OWNER,"email_verified":True,
+        "firebase":{"sign_in_provider":"google.com"},"sub":"abc123","exp":time.time()+3000,"auth_time":time.time()-2}
+
+
+class OwnerTests(unittest.TestCase):
+    def test_owner(self):
+        self.assertEqual(vault.check(SAMPLE),"abc123")
+        for k,v in (("email","other@example.com"),("email_verified",False),("sub",""),
+                    ("iss","untrusted"),("exp",1),("aud","other"),("firebase",{"sign_in_provider":"anonymous"})):
+            with self.subTest(k=k), self.assertRaises(engine.Problem):
+                vault.check({**SAMPLE,k:v})
+        with self.assertRaises(engine.Problem):
+            vault.check(SAMPLE,"other")
+    def test_offline_signin_denied(self):
+        with mock.patch("vault.HTTPServer",side_effect=PermissionError),self.assertRaises(engine.Problem):
+            vault.sign_in(lambda _:None,threading.Event())
+    def test_rules(self):
+        rules=json.loads(Path("database.rules.json").read_text())["rules"]
+        self.assertFalse(rules[".read"])
+        self.assertFalse(rules[".write"])
+        node=rules["vault"]["$uid"]
+        for rule in [node[".read"],node["key"][".write"],node["history"][".write"]]:
+            for part in ("auth.uid === $uid",vault.OWNER,"email_verified === true","google.com"):
+                self.assertIn(part,rule)
+    def test_stream(self):
+        frames=[{"message":{"content":"Vanakkam"},"done":False},{"message":{"content":"!"},"done":True}]
+        stream=io.BytesIO(b"".join(json.dumps(p).encode()+b"\n" for p in frames))
+        out=[]
+        with mock.patch("engine.available",return_value=[engine.SMALL]),mock.patch("engine.read_json",return_value={"capabilities":["thinking"]}),mock.patch("engine.call",return_value=stream) as call:
+            engine.chat(engine.SMALL,[{"role":"user","text":"Hi"}],[],{"language":"Tanglish"},out.append,threading.Event())
+            self.assertEqual("".join(out),"Vanakkam!")
+            body=call.call_args.args[1]
+            self.assertIn("Tanglish",body["messages"][0]["content"])
+            self.assertFalse(body["think"])
+            self.assertTrue(body["stream"])
+    def test_model_filter(self):
+        models=[{"name":"ok:small"},{"name":"test:cloud"},{"name":"remote","remote_host":"elsewhere"},{"name":"nomic-embed"}]
+        with mock.patch("engine.read_json",return_value={"models":models}):
+            self.assertEqual(engine.available(),["ok:small"])
+    def test_model_needs_vision(self):
+        with mock.patch("engine.available",return_value=["text"]),mock.patch("engine.read_json",return_value={"capabilities":["completion"]}),self.assertRaises(engine.Problem):
+            engine.chat("text",[{"role":"user","text":"Describe"}],[{"image":"ABC"}],{},print,threading.Event())
+    def test_workflow(self):
+        def api(url,body=None,**kwargs):
+            if "object_info" in url:
+                return {"CheckpointLoaderSimple":{"input":{"required":{"ckpt_name":[["test-sd15.safetensors"]]}}}}
+            if url.endswith("/prompt"):
+                self.assertEqual(body["prompt"]["2"]["inputs"]["text"],"A lighthouse")
+                return {"prompt_id":"1234"}
+            return {"1234":{"outputs":{"7":{"images":[{"filename":"test.png","type":"temp","subfolder":""}]}}}}
+        with mock.patch("engine.read_json",side_effect=api),mock.patch("engine.call",return_value=io.BytesIO(b"\x89PNG\r\n\x1a\nexample")):
+            stop=mock.Mock()
+            stop.wait.side_effect=[False,True]
+            result=engine.create_image("A lighthouse",print,stop)
+            self.assertIn("image",result)
+    def test_documents(self):
+        with tempfile.TemporaryDirectory() as temp:
+            f=Path(temp)/"sample.docx"
+            with zipfile.ZipFile(f,"w") as archive:
+                archive.writestr("word/document.xml",'<doc xmlns:w="example"><w:p>Packet switching</w:p></doc>')
+            self.assertEqual(engine.document(f)["text"],"Packet switching")
+            img=QImage(24,12,QImage.Format.Format_RGB32)
+            img.fill(0xff7f50)
+            pic=Path(temp)/"clip.png"
+            img.save(str(pic))
+            self.assertTrue(engine.document(pic)["image"].startswith("/9j"))
+            notes=Path(temp)/"notes.md"
+            notes.write_text("Tamil தமிழ்"*6000)
+            self.assertTrue(engine.document(notes)["truncated"])
+
+
+class DesktopTests(unittest.TestCase):
+    def setUp(self):
+        self.dir=tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        p=mock.patch("vault.HOME",Path(self.dir.name))
+        p.start()
+        self.addCleanup(p.stop)
+        self.account=vault.Vault("abc123","fixture","fixture",time.time()+3500)
+        self.cloud={}
+        def remote(name,value=None,match=None):
+            word=str(len(self.cloud.get(name,"")))
+            if value is None:
+                return self.cloud.get(name),word
+            if match!=word:
+                raise engine.Problem("Conflict")
+            self.cloud[name]=value
+            return value,str(len(value))
+        self.account.remote=remote
+        data=self.account.load()
+        data["settings"]["model"]=engine.SMALL
+        mock_models=mock.patch("engine.available",return_value=[engine.SMALL,engine.VISION])
+        mock_models.start()
+        self.addCleanup(mock_models.stop)
+        self.window=nila.Nila()
+        self.window.resize(1220,760)
+        self.window.show()
+        self.assertIsInstance(self.window.centralWidget(),nila.Login)
+        self.window.unlock(self.account,data)
+        self.ui=self.window.centralWidget()
+        self.wait_for(lambda:bool(self.ui.models))
+
+    def tearDown(self):
+        self.window.close()
+        QTest.qWait(20)
+
+    def wait_for(self,predicate,limit=3000):
+        deadline=time.time()+limit/1000
+        while time.time()<deadline and not predicate():
+            QTest.qWait(10)
+        self.assertTrue(predicate())
+        QTest.qWait(25)
+
+    def capture(self,name):
+        dest=os.environ.get("NILA_TEST_CAPTURES")
+        if dest:
+            self.window.grab().save(str(Path(dest)/(name+".png")))
+
+    def test_desktop(self):
+        w=self.ui
+        self.capture("home")
+        def fake(model,turns,files,prefs,emit,stop):
+            emit("**Subnet mask** oru IP address-la network part-um host part-um pirichu kaattum.\n\n")
+            emit("For example, a /24 network uses this mask.\n\n```text\n255.255.255.0\n```")
+            return {"count":12}
+        w.set_language("Tanglish")
+        with mock.patch("engine.chat",side_effect=fake):
+            w.prompt.setPlainText("Subnet mask-na enna? Oru example sollu.")
+            QTest.keyClick(w.prompt,Qt.Key.Key_Return)
+            self.wait_for(lambda:not w.busy)
+            self.assertEqual(len(w.convo["turns"]),2)
+            self.assertIn("255.255",w.convo["turns"][-1]["text"])
+            self.capture("chat")
+            key=w.current
+            w.branch(0,False)
+            self.wait_for(lambda:not w.busy)
+            self.assertNotEqual(w.current,key)
+            w.new()
+            w.open_chat(key)
+            self.assertEqual(len(w.convo["turns"]),2)
+            w.tempbutton.click()
+            w.prompt.setPlainText("This chat must not sync")
+            w.send()
+            self.wait_for(lambda:not w.busy)
+            self.assertTrue(w.temporary)
+            self.assertNotIn("must not sync",json.dumps(w.data))
+            w.new()
+            w.sync()
+            self.wait_for(lambda:not w.syncjob)
+            self.assertFalse(self.account.pending)
+            self.assertNotIn("Subnet",self.cloud["history"])
+            self.assertNotIn(b"Subnet",self.account.path.read_bytes())
+            self.assertEqual(self.account.load()["chats"][key]["turns"][0]["role"],"user")
+        output=Path(self.dir.name)/"test.pdf"
+        with mock.patch.object(QFileDialog,"getSaveFileName",return_value=(str(output),"")):
+            w.pdf("# Nila\n\nTest a PDF export.")
+        self.assertIn("Test a PDF export",engine.document(output)["text"])
+        self.window.resize(940,605)
+        w.find.setText("Subnet")
+        QTest.qWait(40)
+        self.capture("small")
+        self.assertLessEqual(self.window.width(),940)
+        w.logout()
+        self.assertIsInstance(self.window.centralWidget(),nila.Login)
+        self.assertIsNone(self.account.cipher)
+
+    def test_stop_and_retry(self):
+        def waiting(a,b,c,d,emit,stop):
+            stop.wait(2)
+            return {}
+        with mock.patch("engine.chat",side_effect=waiting):
+            w=self.ui
+            w.prompt.setPlainText("Wait for me")
+            w.send()
+            w.cancel()
+            self.assertEqual(w.prompt.toPlainText(),"Wait for me")
+            self.wait_for(lambda:not w.busy)
+            self.assertFalse(w.data["chats"])
+
+    def test_dialogs(self):
+        for open_d in (self.ui.settings,self.ui.model_dialog,self.ui.notes,self.ui.guide):
+            def dismiss():
+                d=APP.activeModalWidget()
+                dest=os.environ.get("NILA_TEST_CAPTURES")
+                if dest:
+                    d.grab().save(str(Path(dest)/(open_d.__name__+".png")))
+                d.reject()
+            QTimer.singleShot(150,dismiss)
+            open_d()
+
+    def test_conflict(self):
+        local=self.ui.data
+        local["projects"].append("A")
+        self.account.save(local)
+        self.cloud["history"]=self.account.encode(vault.empty()).decode()
+        self.assertIn("conflict",self.account.load())
+
+    def test_asset(self):
+        raw=b"image sample for test"
+        fp=self.account.asset(raw)
+        self.assertEqual(self.account.read_asset(fp),raw)
+        self.assertEqual(self.account.read_asset("../invalid"),None)
+        self.assertNotIn(raw,(self.account.root/(fp+".bin")).read_bytes())
+
+
+if __name__=="__main__":
+    unittest.main()

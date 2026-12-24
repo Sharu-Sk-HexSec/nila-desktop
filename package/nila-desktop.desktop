@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Nila Desktop
+GenericName=Personal AI Assistant
+Comment=Open a private chat with your local Ollama models
+Exec=/usr/bin/nila-desktop
+Icon=nila-desktop
+Terminal=false
+Categories=Utility;
+Keywords=Nila;AI;Chat;Ollama;Assistant;
+StartupNotify=false

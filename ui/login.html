@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Nila · Google sign-in</title>
+<style>
+*{box-sizing:border-box}body{background:#F3EADB;color:#2D493B;margin:0;display:grid;min-height:100vh;place-items:center;font:16px/1.55 Lato,system-ui,sans-serif;background-image:radial-gradient(ellipse at 32% 83%,#ff7f5044,transparent 42%),radial-gradient(ellipse at 87% 16%,#597a5d40,transparent 45%)}
+main{width:min(91%,440px);text-align:center;border-radius:32px;background:#fffcf5a8;box-shadow:0 24px 85px #2d493b15;border:1px solid #fff9;padding:44px 35px;backdrop-filter:blur(24px)}
+h1{font:normal 44px/1.1 Georgia,serif;margin:14px 0}p{margin:12px 0 22px}small{display:block;margin-top:18px}
+button{background:#2D493B;color:#fff9ee;cursor:pointer;font:600 16px Lato,system-ui;border:0;padding:15px 25px;border-radius:26px}button:hover{background:#385f4c}button:disabled{opacity:.6}
+</style>
+<main><svg width="74" height="74" viewBox="0 0 80 80"><circle cx="40" cy="40" r="39" fill="#2D493B"/><path fill="#F3EADB" d="M41 14A26 26 0 1 0 66 45A24 24 0 0 1 41 14Z"/><circle fill="#FF7F50" cx="55" cy="26" r="8"/></svg>
+<h1>Nila Desktop</h1><p id="msg" role="status">Connecting to Firebase…</p><button id="go" disabled>Continue with Google</button><small>Personal workspace · Only the owner can open it</small></main>
+<script type="module" nonce="NONCE_VALUE">
+const msg=document.querySelector('#msg'),btn=document.querySelector('button');
+try{
+ const [app,authSDK]=await Promise.all([import("https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js"),import("https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js")]);
+ const auth=authSDK.getAuth(app.initializeApp(FIREBASE_CONFIG));
+ await authSDK.setPersistence(auth,authSDK.inMemoryPersistence);
+ const google=new authSDK.GoogleAuthProvider();
+ google.setCustomParameters({prompt:"select_account"});
+ btn.disabled=false;msg.textContent="Sign in to unlock your chats on this laptop.";
+ btn.onclick=async()=>{
+   btn.disabled=true;
+   try {
+     const login=await authSDK.signInWithPopup(auth,google);
+     const token=await login.user.getIdToken();
+     const r=await fetch(location.pathname,{method:"POST",headers:{"Content-Type":"application/json","X-Nila":"desktop"},body:JSON.stringify({token,refresh:login.user.refreshToken})});
+     if(!r.ok)throw Error("Access denied. Choose the Google account that owns Nila.");
+     msg.textContent="Signed in. You can close this tab and return to Nila.";btn.hidden=true;
+   }catch(e){
+     const code=e.code||"";
+     msg.textContent=code ? ("Sign-in stopped ("+code+"). Allow pop-ups and try again.") : (e.message.startsWith("Access")?e.message:"Return to Nila and restart sign-in.");
+     btn.disabled=false;
+   }finally{await authSDK.signOut(auth).catch(()=>{});}
+ }
+}catch{msg.textContent="Couldn’t load Google sign-in. Check your Internet connection, then reload this tab."}
+</script>
+</html>
