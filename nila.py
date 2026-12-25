@@ -16,12 +16,14 @@ import webbrowser
 
 from PyQt6.QtCore import Qt, QTimer, QUrl, QObject, pyqtSignal, QSize
 from PyQt6.QtGui import (QPainter, QDesktopServices, QFont, QKeySequence, QPixmap,
-                         QShortcut, QTextDocument, QPdfWriter)
+                         QShortcut, QTextCursor, QTextDocument, QPdfWriter)
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame,
     QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit,
     QPushButton, QSizePolicy, QTextBrowser, QWidget)
 from engine import HOME, SMALL, VISION, LANGS, STYLES, Problem
 import engine
+import kali_guide
+from guide_view import GuideDialog
 import vault
 from look import (C, LEFT, RIGHT, TOP, INK, SUN, PAPER, MUTED, EXPAND, QSS, Scene, mark,
                   box, frame, label, btn, icon, shadow, scroll, clear, dialog)
@@ -253,6 +255,11 @@ class Workspace(Scene):
         self.attach_version=0
         self.pics={}
         self.models=[]
+        self.kali_index=self.kali_job=self.kali_view=self.kali_stamp=None
+        self.kali_error=None
+        self.kali_timer=QTimer(self)
+        self.kali_timer.timeout.connect(self.check_packages)
+        self.kali_timer.start(60000)
         self.mode="chat"
         self.current=self.project=None
         self.temporary=False
@@ -294,6 +301,8 @@ class Workspace(Scene):
         history.setMinimumHeight(65)
         s.addWidget(history,1)
         s.addWidget(line())
+        self.kali_button=btn("   Kali tools","book",self.kali_tools,"nav","Browse local tools  Ctrl+Shift+K")
+        s.addWidget(self.kali_button)
         s.addWidget(btn("   Models && tools","model",self.model_dialog,"nav"))
         foot=box("h",gap=8)
         avatar=label("SK",14,PAPER,True)
@@ -403,15 +412,17 @@ class Workspace(Scene):
         hint.setAlignment(C)
         panel.addWidget(hint)
         for seq,action in [("Ctrl+N",self.new),("Ctrl+B",self.collapse),("Ctrl+K",self.focus_search),
+                           ("Ctrl+Shift+K",self.kali_tools),
                            ("Ctrl+O",self.browse),("Ctrl+,",self.settings),("Escape",self.cancel)]:
             QShortcut(QKeySequence(seq),self,activated=action)
         self.new()
         def notice(error):
             if error and not self.data["chats"]:
-                self.toast("Open Set up Ollama to install or start the local service.",12000)
+                self.toast("Browse Kali tools offline after sign-in. Open Set up Ollama for AI replies.",12000)
             elif not self.models and not self.data["chats"]:
                 self.toast("Open Get a model, then choose qwen3:1.7b to start chatting.",12000)
         self.refresh(notice)
+        self.scan_kali()
         if self.account.pending:
             self.autosave.start(250)
         else:
@@ -434,6 +445,63 @@ class Workspace(Scene):
         self.message.setText(t)
         self.message.show()
         self.toast_timer.start(ms)
+
+    @staticmethod
+    def package_stamp():
+        try:
+            return tuple(Path(p).stat().st_mtime_ns for p in ("/var/lib/dpkg/status","/var/lib/apt/lists"))
+        except OSError:
+            try:
+                return (Path("/var/lib/dpkg/status").stat().st_mtime_ns,)
+            except OSError:
+                return ()
+
+    def check_packages(self):
+        if not self.closed and not self.kali_job and self.package_stamp()!=self.kali_stamp:
+            self.scan_kali()
+
+    def scan_kali(self):
+        if self.closed or self.kali_job:
+            return
+        self.kali_stamp=self.package_stamp()
+        self.kali_error=None
+        def update(index):
+            if index is not None:
+                self.kali_index=index
+            if self.kali_view:
+                self.kali_view.update_index(self.kali_index,bool(self.kali_job),self.kali_error)
+        def finished(index,error):
+            self.kali_job=None
+            self.kali_error=error
+            update(index)
+        self.kali_job=self.work(lambda emit,stop:kali_guide.scan(stop=stop,partial=emit),finished,update)
+        update(None)
+
+    def kali_tools(self,group=0):
+        if self.closed or self.kali_view:
+            return
+        self.check_packages()
+        d=self.kali_view=GuideDialog(self,combo,group)
+        d.update_index(self.kali_index,bool(self.kali_job),self.kali_error)
+        d.exec()
+        self.kali_view=None
+        tool=d.picked
+        d.deleteLater()
+        if not tool or self.closed:
+            return
+        if self.busy or self.recorder or not self.mic.isEnabled():
+            return self.toast("Finish the current reply or dictation first.")
+        if self.attach:
+            return self.toast("Remove the attachments or start a new chat to ask about a tool.")
+        self.web.setChecked(False)
+        self.select_mode("Kali")
+        name=d.index.query_name(tool)
+        if self.prompt.toPlainText().strip():
+            self.prompt.insertPlainText(" "+name+" ")
+        else:
+            self.prompt.setPlainText("/tool "+name)
+            self.prompt.moveCursor(QTextCursor.MoveOperation.End)
+        self.prompt.setFocus()
 
     def check_session(self):
         if self.closed:
@@ -574,7 +642,7 @@ class Workspace(Scene):
 
     def modes(self):
         m=QMenu(self)
-        for name,ic,title in [("General","chat","Chat"),("Study","book","Study with me"),("Write","edit","Writing"),
+        for name,ic,title in [("General","chat","Chat"),("Kali","book","Kali tools"),("Study","book","Study with me"),("Write","edit","Writing"),
                               ("Code","code","Coding"),("Plan","note","Make a plan"),("image","image","Create an image · ComfyUI")]:
             m.addAction(icon(ic),title,lambda checked=False,k=name:self.select_mode(k))
         m.exec(self.modebtn.mapToGlobal(self.modebtn.rect().bottomLeft()))
@@ -583,12 +651,14 @@ class Workspace(Scene):
         self.mode=value
         name={"General":"Chat","image":"Image"}.get(value,value)
         self.modebtn.setText("  "+name+"  ▾")
-        self.modebtn.setIcon(icon({"Study":"book","Code":"code","Plan":"note","Write":"edit","image":"image"}.get(value,"chat")))
-        self.prompt.setPlaceholderText({"Study":"What topic should we learn together?","Write":"What are we writing today?",
+        self.modebtn.setIcon(icon({"Kali":"book","Study":"book","Code":"code","Plan":"note","Write":"edit","image":"image"}.get(value,"chat")))
+        self.prompt.setPlaceholderText({"Kali":"Ask about a local tool, or type /tools to browse…","Study":"What topic should we learn together?","Write":"What are we writing today?",
             "Code":"Describe your coding task or paste a snippet…","Plan":"What goal should we plan for?",
             "image":"Describe an image in English for local ComfyUI…"}.get(value,"Ask Nila anything…"))
-        self.web.setEnabled(value!="image")
-        self.add.setEnabled(value!="image")
+        self.web.setEnabled(value not in ("image","Kali"))
+        if value=="Kali":
+            self.web.setChecked(False)
+        self.add.setEnabled(value not in ("image","Kali"))
         if value=="image":
             self.web.setChecked(False)
             self.toast("Image mode uses local ComfyUI and an SD 1.5 checkpoint. It can be slow on CPU.",8500)
@@ -916,12 +986,39 @@ class Workspace(Scene):
         picture=self.mode=="image"
         if picture and self.attach:
             return self.toast("Image creation accepts text only. Remove attachments or switch to Chat.")
+        local=""
+        tools=[]
+        explicit=self.mode=="Kali" or question.casefold().startswith("/tool ")
+        if explicit and self.attach:
+            return self.toast("Ask about a tool without attachments or switch to Chat for file analysis.")
+        if not picture and not self.attach and question:
+            q=kali_guide.key(question).strip(" .?!")
+            if q in ("/tools","/tool","kali tools","list kali tools","kali tools list","installed tools",
+                     "list installed tools","installed tools list","kali tools list pannu","show installed tools",
+                     "list all kali tools","all kali tools","installed tools list pannu","list installed kali tools"):
+                self.prompt.clear()
+                return self.kali_tools(1 if "installed" in q else 0)
+            if explicit or (self.mode in ("General","Study") and not self.web.isChecked()):
+                if self.kali_index:
+                    tools=self.kali_index.resolve(question,self.convo["turns"],explicit)
+                if not tools and explicit:
+                    if self.kali_job and not self.kali_index:
+                        return self.toast("Reading local package records. Try again in a moment.")
+                    return self.toast("No exact local match. Try a tool or package name in Kali tools (Ctrl+Shift+K).")
+                if tools:
+                    lang=kali_guide.language(self.prefs.get("language","Auto"),question)
+                    local="\n\n".join(t.reply(lang) for t in tools)
         model=self.prefs.get("model")
-        if not picture and model not in self.models:
+        local_only=bool(local and model not in self.models)
+        if not picture and not local_only and model not in self.models:
             return self.model_dialog()
         if not question:
             question="Explain these attachments."
         prefs=dict(self.prefs,style=self.mode,web=self.web.isChecked())
+        if tools:
+            prefs.update(web=False,language=lang,_kali_context=kali_guide.prompt_data(tools))
+            if local_only:
+                model="Kali guide"
         if self.temporary:
             prefs["memory"]=""
         self.web.setChecked(False)
@@ -929,7 +1026,7 @@ class Workspace(Scene):
         files=self.attach
         if files:
             self.files[ident]=files
-        elif not picture:
+        elif not picture and not tools:
             for turn in reversed(self.convo["turns"]):
                 if turn.get("names"):
                     files=self.files.get(turn["id"],[])
@@ -969,10 +1066,16 @@ class Workspace(Scene):
             if follow:
                 QTimer.singleShot(0,self.bottom)
         def run(emit,stop):
+            if tools:
+                emit(local+"\n\n")
+                if local_only or stop.is_set():
+                    return {}
             return engine.create_image(question,emit,stop) if picture else engine.chat(model,turns,files,prefs,emit,stop)
         def finish(result,error):
             if self.busy is not task:
                 return
+            if tools and error and "".join(pieces).strip()==local:
+                return self.finish_reply({},"Showing local records. Ollama could not finish the explanation.",pieces,False,"Kali guide")
             self.finish_reply(result or {},error,pieces,picture,model)
         task=self.work(run,finish,piece)
         self.busy=task
@@ -985,7 +1088,7 @@ class Workspace(Scene):
         self.sendbtn.setToolTip("Send  Enter")
         self.projects.setEnabled(True)
         self.prompt.setReadOnly(False)
-        self.add.setEnabled(not picture)
+        self.add.setEnabled(not picture and self.mode!="Kali")
         self.mic.setEnabled(True)
         self.modebtn.setEnabled(True)
         text="".join(pieces).strip()
@@ -1246,6 +1349,8 @@ class Workspace(Scene):
 
     def shutdown(self):
         self.closed=True
+        self.kali_timer.stop()
+        self.kali_index=None
         self.autosave.stop()
         self.session.stop()
         for job in self.jobs:

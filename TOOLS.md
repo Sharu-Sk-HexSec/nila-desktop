@@ -1,3 +1,9 @@
+## Kali tools
+
+Open **Kali tools** or press **Ctrl+Shift+K** to browse this computer’s package records. Search by tool name or purpose. Choose **Ask Nila in chat** and press Enter, or ask “Wireshark pathi sollu” in Chat. Use **/tool file** for an ambiguous name. Use **Refresh** after a package change.
+
+Basic details work after sign-in even if Ollama is off. Only package records are read. A manually installed tool may be missing. A local model can explain a tool in more detail. Use **Temporary** to keep questions and versions out of synced chat history.
+
 ## Chat and photo analysis
 
 In **Models & tools**, use **Install Ollama** if needed. The official installer uses the terminal and may need sudo. After setup, click **Refresh**. Use **Start Ollama** if the service is stopped. Download **qwen3:1.7b** for chat or **qwen3-vl:2b** to ask about images. Pick the model in the list. The first response may take a minute.

@@ -12,7 +12,7 @@ Run `python3 web_server.py` in this folder to open [Nila Web](http://localhost:1
 
 ```bash
 cd ~/Downloads
-sudo apt install ./Nila-Desktop.deb
+sudo apt install ./Nila-Desktop-1.1.0.deb
 nila-desktop
 ```
 
@@ -38,6 +38,23 @@ nila-desktop
 - See the [tools guide](TOOLS.md) for image creation, microphone dictation and file limits. See [Web search and updates](#web-search-and-updates) for current information and version checks. No paid model API is required.
 - Ctrl+N starts a chat. Ctrl+K searches. Ctrl+B toggles the sidebar. Ctrl+O attaches files. Ctrl+, opens Settings. Shift+Enter adds a new line. Esc stops a reply.
 - ChatGPT-specific hosted models, voice calls, video generation, scheduled agents, connectors and managed deep research are not included. Nila never runs commands or programs written by the model.
+
+## Kali tools on this PC
+
+Nila Desktop 1.1.0 builds a searchable guide in the background after you sign in. Open **Kali tools** in the sidebar, press **Ctrl+Shift+K** or type `/tools`. Search by name, package or purpose. The filters show all known Kali entries, installed tools, entries missing from dpkg, or every installed package. Choose **Ask Nila in chat** to prepare a question. Press Enter to send it.
+
+Try these in a desktop chat with **Web** off.
+
+- “Wireshark pathi sollu” gives the purpose and installation status in Tanglish.
+- “Wireshark vs tcpdump” compares two tools.
+- “What version is installed?” follows up on the previous tool.
+- `/tool file` looks up a name that also has an everyday meaning. `/tool` requests use local records even if Web was selected.
+
+The guide reads the Kali menu, dpkg status, installed package file lists and available local Kali APT metadata. Package names appear first. Additional command names become searchable as background indexing finishes. Nila checks for changes to package records every minute. Use **Refresh** to rescan immediately.
+
+An installed badge describes a package in dpkg. Multiple menu entries can share one package. A manually copied binary, a private environment or a tool installed outside dpkg can be missing. Menu entries and package versions do not establish whether a program works. The guide never launches the listed tools, scans network devices or installs anything.
+
+After sign-in, basic descriptions and package versions work without Ollama. Some common tools include short English and Tanglish notes. Select a local Ollama model for more detail in your preferred language. Only the matching records for up to two tools are added to the model request alongside your usual chat context. The full index stays in memory on this PC. Ordinary chats sync as usual, including any versions mentioned in a reply. Use **Temporary** for unsaved questions. The tool browser is a desktop feature.
 
 ## Web search and updates
 

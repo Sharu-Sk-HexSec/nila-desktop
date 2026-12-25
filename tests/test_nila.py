@@ -15,7 +15,7 @@ from PyQt6.QtCore import QTimer, Qt
 from PyQt6.QtWidgets import QApplication, QDialog, QFileDialog, QPushButton
 from PyQt6.QtGui import QFont, QImage
 from PyQt6.QtTest import QTest
-import engine, vault, nila
+import engine, vault, nila, kali_guide
 
 APP=QApplication.instance() or QApplication([])
 font=QFont("Lato")
@@ -148,13 +148,19 @@ class DesktopTests(unittest.TestCase):
         mock_models=mock.patch("engine.available",return_value=[engine.SMALL,engine.VISION])
         mock_models.start()
         self.addCleanup(mock_models.stop)
+        tools=[kali_guide.Tool("wireshark","wireshark","Packet analysis","Network","4.0","dpkg"),
+               kali_guide.Tool("tcpdump","tcpdump","Packet analysis","Network","3.2","dpkg")]
+        self.local_index=kali_guide.Index(tools,{t.package:t for t in tools},{})
+        scan=mock.patch("kali_guide.scan",return_value=self.local_index)
+        self.scanner=scan.start()
+        self.addCleanup(scan.stop)
         self.window=nila.Nila()
         self.window.resize(1220,760)
         self.window.show()
         self.assertIsInstance(self.window.centralWidget(),nila.Login)
         self.window.unlock(self.account,data)
         self.ui=self.window.centralWidget()
-        self.wait_for(lambda:bool(self.ui.models))
+        self.wait_for(lambda:bool(self.ui.models) and self.ui.kali_index is not None)
 
     def tearDown(self):
         self.window.close()
@@ -219,6 +225,84 @@ class DesktopTests(unittest.TestCase):
         w.logout()
         self.assertIsInstance(self.window.centralWidget(),nila.Login)
         self.assertIsNone(self.account.cipher)
+
+    def test_kali_dialog_and_local_chat(self):
+        w=self.ui
+        w.models=[]
+        w.tempbutton.click()
+        def choose():
+            d=w.kali_view
+            d.search.setText("wireshark")
+            d.choose()
+            if d.isVisible():
+                d.reject()
+        QTimer.singleShot(50,choose)
+        w.prompt.setPlainText("/tools")
+        w.send()
+        self.assertEqual(w.mode,"Kali")
+        self.assertFalse(w.web.isEnabled())
+        self.assertEqual(w.prompt.toPlainText(),"/tool wireshark")
+        w.prompt.insertPlainText(" pathi sollu")
+        self.assertEqual(w.prompt.toPlainText(),"/tool wireshark pathi sollu")
+        with mock.patch("engine.chat") as model, mock.patch.object(w,"model_dialog") as setup:
+            w.send()
+            self.wait_for(lambda:not w.busy)
+            answer=w.convo["turns"][-1]
+            self.assertEqual(answer["model"],"Kali guide")
+            self.assertIn("Install aagirukku",answer["text"])
+            self.assertIn("4.0",answer["text"])
+            self.assertFalse(w.data["chats"])
+            w.prompt.setPlainText("athu enna version?")
+            w.send()
+            self.wait_for(lambda:not w.busy)
+            self.assertIn("wireshark",w.convo["turns"][-1]["text"])
+            w.prompt.setPlainText("/tool made-up-name")
+            w.send()
+            self.assertEqual(len(w.convo["turns"]),4)
+            self.assertIn("No exact",w.message.text())
+            model.assert_not_called()
+            setup.assert_not_called()
+
+    def test_kali_context_and_fallback(self):
+        w=self.ui
+        def answer(model,turns,files,prefs,emit,stop):
+            emit("Local AI explanation.")
+            return {}
+        with mock.patch("engine.chat",side_effect=answer) as chat:
+            w.prompt.setPlainText("Wireshark pathi sollu")
+            w.send()
+            self.wait_for(lambda:not w.busy)
+            prefs=chat.call_args.args[3]
+            self.assertFalse(prefs["web"])
+            self.assertEqual(prefs["language"],"Tanglish")
+            self.assertNotIn("tcpdump",prefs["_kali_context"])
+            self.assertEqual(json.loads(prefs["_kali_context"])[0]["name"],"wireshark")
+            self.assertIn("Local AI explanation.",w.convo["turns"][-1]["text"])
+            self.assertNotIn("_kali_context",json.dumps(w.data))
+            w.prompt.setPlainText("Write me a poem")
+            w.send()
+            self.wait_for(lambda:not w.busy)
+            self.assertNotIn("_kali_context",chat.call_args.args[3])
+        with mock.patch("engine.chat",side_effect=engine.Problem("offline")):
+            w.prompt.setPlainText("What is tcpdump?")
+            w.send()
+            self.wait_for(lambda:not w.busy)
+            self.assertIn("3.2",w.convo["turns"][-1]["text"])
+            self.assertEqual(w.convo["turns"][-1]["model"],"Kali guide")
+
+    def test_package_refresh(self):
+        w=self.ui
+        self.assertEqual(self.scanner.call_count,1)
+        replacement=kali_guide.Index([],{}, {})
+        self.scanner.return_value=replacement
+        with mock.patch.object(w,"package_stamp",return_value=("changed",)):
+            w.check_packages()
+            self.wait_for(lambda:w.kali_index is replacement)
+            w.check_packages()
+            self.assertEqual(self.scanner.call_count,2)
+            w.scan_kali()
+            self.wait_for(lambda:not w.kali_job)
+            self.assertEqual(self.scanner.call_count,3)
 
     def test_stop_and_retry(self):
         def waiting(a,b,c,d,emit,stop):
