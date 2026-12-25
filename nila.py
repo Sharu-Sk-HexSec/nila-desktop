@@ -251,6 +251,7 @@ class Workspace(Scene):
         self.prefs=data["settings"]
         self.jobs=set()
         self.busy=self.syncjob=self.audio=self.recorder=self.tmp=self.download=None
+        self.warming=None
         self.renewing=self.closed=False
         self.attach=[]
         self.files={}
@@ -1045,15 +1046,17 @@ class Workspace(Scene):
                         return self.toast("Reading local package records. Try again in a moment.")
                     return self.toast("No exact local match. Try a tool or package name in Kali tools (Ctrl+Shift+K).")
                 if tools:
-                    lang=kali_guide.language(self.prefs.get("language","Auto"),question)
+                    lang=kali_guide.language(self.prefs.get("language","Auto"),question,self.convo["turns"])
                     local="\n\n".join(t.reply(lang) for t in tools)
-        model=self.prefs.get("model")
-        local_only=bool(local and model not in self.models)
+        prefs=dict(self.prefs,style=self.mode,web=self.web.isChecked())
+        if not tools and not picture and not explicit:
+            local=engine.quick_definition(question,self.convo["turns"],self.attach,prefs)
+        model="Tanglish guide" if local and not tools else self.prefs.get("model")
+        local_only=bool(local and (not tools or model not in self.models))
         if not picture and not local_only and model not in self.models:
             return self.model_dialog()
         if not question:
             question="Explain these attachments."
-        prefs=dict(self.prefs,style=self.mode,web=self.web.isChecked())
         if tools:
             prefs.update(web=False,language=lang,_kali_context=kali_guide.prompt_data(tools))
             if local_only:
@@ -1065,7 +1068,7 @@ class Workspace(Scene):
         files=self.attach
         if files:
             self.files[ident]=files
-        elif not picture and not tools:
+        elif not picture and not local:
             for turn in reversed(self.convo["turns"]):
                 if turn.get("names"):
                     files=self.files.get(turn["id"],[])
@@ -1082,7 +1085,7 @@ class Workspace(Scene):
         self.retain()
         self.display_chat()
         loader,area=frame("assistant","v",17,6)
-        info=label("Drawing in ComfyUI…" if picture else ("Searching the web…" if prefs["web"] else "Nila is working…"),14,MUTED,True)
+        info=label("Drawing in ComfyUI…" if picture else ("Searching the web…" if prefs["web"] else "Waiting for "+model+"…"),14,MUTED,True)
         area.addWidget(info)
         live=label("",17,wrap=True)
         live.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -1105,7 +1108,7 @@ class Workspace(Scene):
             if follow:
                 QTimer.singleShot(0,self.bottom)
         def run(emit,stop):
-            if tools:
+            if local:
                 emit(local+"\n\n")
                 if local_only or stop.is_set():
                     return {}
@@ -1196,7 +1199,27 @@ class Workspace(Scene):
         status=label("Checking local Ollama…",15,MUTED,True,False,True)
         l.addWidget(status)
         choose=combo(self.models,self.prefs.get("model",""))
-        l.addWidget(choose)
+        models_row=box("h",gap=7)
+        models_row.addWidget(choose,1)
+        def preload():
+            model=choose.currentText()
+            if self.warming or self.busy or model not in self.models:
+                return
+            status.setText("Loading "+model+" into memory…")
+            warm.setEnabled(False)
+            def finished(_,error):
+                self.warming=None
+                message=error or (model+" is ready. Ollama can keep it loaded for 10 minutes.")
+                if d.isVisible():
+                    status.setText(message)
+                    warm.setEnabled(bool(self.models))
+                else:
+                    self.toast(message)
+            self.warming=self.work(lambda _,stop:engine.warm_model(model,stop),finished)
+        warm=btn("Load now",None,preload,"soft","Load the selected model into RAM for up to 10 minutes without sending a message")
+        warm.setEnabled(False)
+        models_row.addWidget(warm)
+        l.addLayout(models_row)
         r=box("h",gap=7)
         def changed(error=None):
             if not d.isVisible():
@@ -1206,6 +1229,7 @@ class Workspace(Scene):
             choose.addItems(self.models)
             choose.setCurrentText(self.prefs.get("model",""))
             choose.blockSignals(False)
+            warm.setEnabled(bool(self.models) and not self.warming and not self.busy)
             status.setText("Ollama is offline. Start it, then refresh." if error else "Ollama is running  ·  "+str(len(self.models))+" local models")
             start.setVisible(bool(error))
             for b in pulls:
@@ -1247,7 +1271,7 @@ class Workspace(Scene):
         l.addLayout(r)
         l.addWidget(line())
         l.addWidget(label("Suggested downloads",18,INK,True))
-        l.addWidget(label("Only download the models you want. On 8 GB RAM, start with the chat model.",15,MUTED,wrap=True))
+        l.addWidget(label("For quicker chat on 8 GB RAM, try the smaller model. Select it above after downloading.",15,MUTED,wrap=True))
         pulls=[]
         progress=label("",14,MUTED,wrap=True)
         def download(name):
@@ -1263,7 +1287,7 @@ class Workspace(Scene):
                 self.refresh(changed)
             progress.setText("Connecting…")
             self.download=self.work(lambda emit,stop:engine.pull(name,emit,stop,desktop=True),finished,progress.setText)
-        for model,t in [(SMALL,"Chat   ·   qwen3:1.7b   ·   1.4 GB"),
+        for model,t in [(SMALL,"Quick chat   ·   qwen3:1.7b   ·   1.4 GB"),
                         (engine.CODER,"Coding   ·   qwen3.5:4b   ·   about 4 GB"),
                         (VISION,"Photos   ·   qwen3-vl:2b   ·   several GB")]:
             b=btn("  "+t,"download",lambda n=model:download(n),"soft")
@@ -1293,6 +1317,7 @@ class Workspace(Scene):
 
     def settings(self):
         d,l=dialog(self,"Settings & memory",530)
+        l.setSpacing(8)
         l.addWidget(label("Sharu   ·   "+(self.account.email or "Verified owner"),15,MUTED))
         row=box("h",gap=10)
         row.addWidget(label("Reply language",15,INK,True))
@@ -1302,13 +1327,19 @@ class Workspace(Scene):
         l.addWidget(label("What should Nila remember?",15,INK,True))
         memory=QPlainTextEdit()
         memory.setObjectName("field")
-        memory.setFixedHeight(105)
+        memory.setFixedHeight(80)
         memory.setPlainText(self.prefs.get("memory",""))
-        memory.setPlaceholderText("For example, explain networking topics with simple diagrams and CCNA examples.")
+        memory.setPlaceholderText("For example, use simple examples from networking.")
         l.addWidget(memory)
         l.addWidget(label("Up to 1,200 characters. Temporary chats skip this memory.",13,MUTED))
         thinking=QCheckBox("Allow more thinking time on compatible models")
         thinking.setChecked(self.prefs.get("think",False))
+        fast=QCheckBox("Fast chat")
+        fast.setChecked(engine.fast_enabled(self.prefs))
+        fast.toggled.connect(lambda on:thinking.setChecked(False) if on else None)
+        thinking.toggled.connect(lambda on:fast.setChecked(False) if on else None)
+        l.addWidget(fast)
+        l.addWidget(label("Short answers, recent context and up to 10 minutes in RAM.",13,MUTED,wrap=True))
         l.addWidget(thinking)
         l.addWidget(line())
         l.addWidget(label("Chat text and settings sync to your Firebase vault. Attachments stay on this laptop. Web mode sends your question to search providers.",14,MUTED,wrap=True))
@@ -1320,7 +1351,7 @@ class Workspace(Scene):
         def save_prefs():
             if len(memory.toPlainText())>1200:
                 return QMessageBox.information(d,"Memory","Shorten your preferences to 1,200 characters.")
-            self.prefs.update(think=thinking.isChecked(),memory=memory.toPlainText().strip())
+            self.prefs.update(fast=fast.isChecked(),think=thinking.isChecked(),memory=memory.toPlainText().strip())
             self.set_language(lang.currentText())
             d.accept()
         bottom.addWidget(btn("Save",None,save_prefs,"primary"))

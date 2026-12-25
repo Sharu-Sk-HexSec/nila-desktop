@@ -12,7 +12,7 @@ Run `python3 web_server.py` in this folder to open [Nila Web](http://localhost:1
 
 ```bash
 cd ~/Downloads
-sudo apt install ./Nila-Desktop-1.3.0.deb
+sudo apt install ./Nila-Desktop-1.3.1.deb
 nila-desktop
 ```
 
@@ -29,9 +29,28 @@ nila-desktop
 3. After setup, open **Models & tools**. If the service is stopped, click **Start Ollama**, then **Refresh**. Select a local model and click **Done**.
 4. Choose **Auto**, **Tanglish**, **Tamil** or **English**. Try “What is a subnet mask? Explain it with a simple example.” To reopen the app, search for **Nila Desktop** in the applications menu.
 
+## Tanglish replies
+
+Choose **Tanglish** in the chat bar to keep explanations in spoken Tamil written with English letters. Try “Oru folder-a rename panna enna seiyanum?” Nila asks the model to preserve commands, code and error messages, and assumes Kali Linux for help with this laptop unless you specify another system. Start a new chat if previous replies keep affecting the style.
+
+**Auto** recognizes common spelling variations and checks recent questions in the same chat for short follow-ups like “Next?” For a document in another language, specify the language in your request. In Auto, “English la ezhuthu” selects English.
+
+For short Tanglish answers, Nila can request spoken Tamil and convert the Tamil words to English letters while the reply arrives. It skips backtick-delimited code and links, and uses no translation service. Romanized spellings and the model’s phrasing can vary. To keep Tamil script, select **தமிழ்**.
+
+The desktop chat, **Ask Nila** and Nila Web share the same reply instructions. The built-in Kali guide also includes locally written Tanglish descriptions for common tools. The quality of generated text depends on the selected Ollama model. External coding agents have their own settings.
+
+## Faster replies on a laptop
+
+**Settings & memory → Fast chat** is on by default unless extra thinking is enabled. It asks for a concise answer and uses at most the last two exchanges for short, ordinary chat questions. Saved history stays intact. Turn Fast chat off for more context. File analysis, web searches, study, coding and explicit requests for detailed steps keep the longer prompt.
+
+In Fast chat, a **Tanglish guide** label identifies a built-in answer to a simple definition question such as “DNS na enna?” or “RAM na enna?” These 21 short explanations require no model request. Add a specific follow-up, switch to Study or disable Fast chat to ask the model.
+
+1. Open **Models & tools**, choose an installed model and click **Load now** to load it before sending a question. This desktop action sends no chat content. It can take time and uses RAM. Fast chat asks Ollama to keep the model loaded for ten minutes after a reply. A first load can still be slow.
+2. If the selected model is too slow, try **Quick chat · qwen3:1.7b**. The optional download is about 1.4 GB. Select it from the list once downloaded. A smaller model can make more language or reasoning mistakes. Nila never changes your model just because you enabled Fast chat.
+
 ## Install All
 
-Nila Desktop 1.3.0 checks the commands on this computer and asks local Ollama which models are available. Opening the panel only checks status. Already installed items are skipped. Uncheck anything you want to leave out and choose **Install selected**. You can use the globe beside each item to review its source.
+Nila Desktop 1.3.1 checks the commands on this computer and asks local Ollama which models are available. Opening the panel only checks status. Already installed items are skipped. Uncheck anything you want to leave out and choose **Install selected**. You can use the globe beside each item to review its source.
 
 | Component | Installer or model |
 | --- | --- |

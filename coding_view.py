@@ -612,7 +612,7 @@ class CodingDialog(QDialog):
         root = self.root
         turns = self.history[-8:] + [{"role":"user","text":question}]
         prefs = {"language":self.owner.prefs.get("language","Auto"),"style":"Code",
-                 "memory":"","web":False,"think":False}
+                 "memory":"","web":False,"think":False,"fast":engine.fast_enabled(self.owner.prefs)}
         pieces = []
         def run(emit,stop):
             files = coding.read_files(root,paths)

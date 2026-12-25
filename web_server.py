@@ -183,6 +183,10 @@ def inference(account, path, obj, emit, stop):
     prefs=obj.get("prefs",{})
     if obj.get("temporary"):
         prefs["memory"]=""
+    local=engine.quick_definition(question, turns[:-1], files, prefs)
+    if local and not stop.is_set():
+        emit(local)
+        return {"source":"Tanglish guide"}
     return engine.chat(obj["model"], turns[-21:], files, prefs, emit, stop)
 
 

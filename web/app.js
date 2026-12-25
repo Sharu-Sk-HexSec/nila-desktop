@@ -270,11 +270,15 @@ function settings(){
   const memory=el('textarea');memory.rows=4;memory.maxLength=1200;
   memory.value=state.settings.memory||'';memory.placeholder='Explain networking in simple Tanglish with CCNA examples.';
   const think=el('input');think.type='checkbox';think.checked=!!state.settings.think;
+  const fast=el('input');fast.type='checkbox';fast.checked=state.settings.fast!==false&&!think.checked;
+  fast.onchange=()=>{if(fast.checked)think.checked=false};
+  think.onchange=()=>{if(think.checked)fast.checked=false};
+  const speed=el('label',null,'row');speed.append(fast,el('span','Fast chat · short replies with recent messages, model in RAM for up to 10 minutes'));
   const label=el('div',null,'row');label.append(think,el('span','Allow extra thinking on supported models'));
   const save=act('Save preferences',()=>{
-    Object.assign(state.settings,{memory:memory.value.trim(),think:think.checked});changed();closeDialog();
+    Object.assign(state.settings,{memory:memory.value.trim(),think:think.checked,fast:fast.checked});changed();closeDialog();
   },'primary');
-  dialog('Settings & memory',el('p',user.email,'quiet'),formLabel('What should Nila remember?',memory),label,
+  dialog('Settings & memory',el('p',user.email,'quiet'),formLabel('What should Nila remember?',memory),speed,label,
     el('p','Your preferences and chat text sync to Firebase. Temporary chats skip memory and history. Files stay on this laptop.','quiet'),save,act('Chat backup',syncPanel));
 }
 $('settingsBtn').onclick=settings;
@@ -562,7 +566,7 @@ async function send(){
   }
   const question={id:uid(9),text,mode,role:'user',names:source.map(f=>f.name)};
   const history=[...chat.turns.slice(-20),question].map(({role,text,picture})=>({role,text,picture}));
-  const prefs={language:$('language').value,style:mode,memory:temp?'':state.settings.memory,think:!!state.settings.think,web:wasWeb};
+  const prefs={language:$('language').value,style:mode,memory:temp?'':state.settings.memory,think:!!state.settings.think,fast:state.settings.fast!==false,web:wasWeb};
   setWeb(false);files=[];chips();$('prompt').value='';resize();
   $('desk').classList.remove('empty');
   const partial=el('article',null,'turn'),live=el('div',picture?'Drawing with ComfyUI…':wasWeb?'Searching the web…':'Nila is working…','text');
@@ -576,7 +580,7 @@ async function send(){
   }catch(e){failure=e}
   if(answer.trim()||reply.picture||reply.image){
     if(source.length)sourceFiles.set(question.id,source);
-    const response={role:'assistant',text:answer.trim(),model:picture?'ComfyUI · SD 1.5':model};
+    const response={role:'assistant',text:answer.trim(),model:picture?'ComfyUI · SD 1.5':reply.source||model};
     if(reply.refs)response.refs=reply.refs;
     if(reply.image){response.picture=uid(32);images.set(response.picture,reply.image)}
     if(reply.picture)response.picture=reply.picture;

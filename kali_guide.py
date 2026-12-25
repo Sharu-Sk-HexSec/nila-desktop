@@ -4,6 +4,8 @@ from pathlib import Path
 import json
 import re
 
+import reply_language
+
 PACKAGE = re.compile(r"[a-z0-9][a-z0-9+.-]{0,135}")
 COMMAND = re.compile(rb"^/(?:usr/)?s?bin/([A-Za-z0-9_][A-Za-z0-9_.+-]{0,90})$", re.M)
 FIELDS = re.compile(r"^(Package|Status|Version|Description|Depends|Recommends|Section): (.*)$",re.M)
@@ -18,31 +20,31 @@ ALIASES = {"wire shark":"wireshark", "n map":"nmap", "tcp dump":"tcpdump",
 # Local study notes supplement the original package descriptions, even without a model.
 NOTES = {
     "wireshark": ("Inspect a saved packet capture visually. For example, follow a DNS question and its reply to understand a delay.",
-                  "Save pannina network packets-ai screen-la paakkalaam. DNS kelvikkum reply-kum evlo neram aachunu purinjikka udhavum."),
+                  "Wireshark-la oru capture file-a open panninaa, endha packet eppo vandhuchunu paakkalaam. Oru DNS request-ku reply vara evlo neram aachunu kooda theriyum."),
     "tshark": ("Read packet captures in a terminal. It is a text-based counterpart to Wireshark.",
-               "Wireshark maadhiri packet capture files-ai terminal-la text-aa padikka udhavum."),
+               "Wireshark-la paakkura packet details-a terminal-laye padikka TShark use pannalaam."),
     "tcpdump": ("Review network traffic as text. It can help explain the order of packets in a saved capture.",
-                "Network packets endha order-la vandhuchunu text-aa paakka udhavum."),
+                "Oru capture file-la endha packet mudhala vandhuchu, adhukku appuram enna vandhuchunu terminal-la paakkalaam."),
     "nmap": ("An inventory tool for networks you administer. It helps compare known devices and services with your records.",
-             "Neenga manage panra network-la irukkura devices, services pathina details-ai unga records-oda compare panna udhavum."),
+             "Neenga manage panra network-la enna devices irukku, enna services odudhunu unga list-oda oppittu paakka Nmap udhavum."),
     "exiftool": ("Read photo and document metadata. For instance, check whether a photo records a location before sharing it.",
-                 "Photo share pannuradhukku munnaadi location details file-la save aagirukkaa nu paakka udhavum."),
+                 "Photo anuppuradhukku munnaadi, adha enga edutheenganu file-la location save aagirukkaanu paakkalaam."),
     "dig": ("Look up DNS records. It helps explain how a name maps to an address.",
-            "Website peyar eppadi IP address-oda connect aagudhunu DNS records moolama purinjikkalaam."),
+            "Oru website peru kuduthaa adhukku enna IP address varudhunu DNS records-la paakkalaam."),
     "ping": ("Check network reachability and round-trip delay. A missing reply can also mean traffic was filtered.",
-             "Network-la reply varudha, evlo neram aagudhunu paakka udhavum. Reply varala-na filter-um kaaranamaa irukkalaam."),
+             "Oru device-kitta irundhu reply varudha, vara evlo neram aagudhunu paakkalaam. Reply varalainaa andha device off-la irukkunu mattum artham illa. Firewall kooda kaaranamaa irukkalaam."),
     "curl": ("Transfer data using a URL. A typical use is reading a response from your own web service.",
-             "URL moolama data anuppavum vaangavum udhavum. Unga web service enna reply tharudhunu paakkalaam."),
+             "Unga website-kku request anuppinaa enna reply varudhunu terminal-laye paakkalaam."),
     "git": ("Track changes to files in a project and review earlier versions.",
-            "Project files-la enna maatrangal senjomnu paakkavum pazhaya versions-ai compare pannavum udhavum."),
+            "Project-la endha file-a eppo maathuneenganu Git-la paakkalaam. Pazhaya version-oda ippo irukkura version-a compare pannalaam."),
     "htop": ("View running processes, CPU time and memory use to understand a slow PC.",
-             "PC slow-aa irukkumbodhu endha app CPU, RAM adhigamaa use pannudhunu kaattum."),
+             "Laptop slow-aa irundhaa, endha app adhigamaa CPU illa RAM use pannudhunu htop-la paakkalaam."),
     "netstat": ("Summarize network connections and routing information on your computer.",
-                "Unga PC-oda network connections-um routing details-um kaattum."),
+                "Unga laptop-la ippo enna network connections irukku, data endha vazhiyaa pogudhunu paakkalaam."),
     "ifconfig": ("Show network interface settings such as addresses on the local computer.",
-                 "Unga PC-la irukkura network interfaces-oda address, settings-a paakka udhavum."),
+                 "Unga Wi-Fi illanaa Ethernet connection-ku enna IP address irukkunu paakkalaam."),
     "ip": ("Inspect your computer's network addresses, interfaces and routing information.",
-           "Unga PC-oda network address, interface, routing details-a purinjikka udhavum."),
+           "Unga laptop-oda IP address enna, endha network vazhiyaa data pogudhunu paakkalaam."),
 }
 
 def plain(value, limit=320):
@@ -51,14 +53,9 @@ def plain(value, limit=320):
 def key(s):
     return " ".join(s.casefold().split())
 
-def language(setting, question=""):
-    if setting != "Auto":
-        return setting
-    if re.search(r"[\u0b80-\u0bff]", question):
-        return "தமிழ்"
-    if re.search(r"\b(na|naa|enna|ennanu|athu|pathi|patti|patri|soll\w*|ethuk\w*|edhuk\w*|pann\w*|seiy\w*|iruk\w*|aag\w*|aguth\w*|eppadi|eppdi|hppdi|tanglish)\b",key(question)):
-        return "Tanglish"
-    return "English"
+def language(setting, question="", history=()):
+    return reply_language.choose(setting, question, history, fallback="English")
+
 
 @dataclass(frozen=True)
 class Tool:

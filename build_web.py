@@ -5,7 +5,7 @@ import zipfile
 
 def build(output):
     src=Path(__file__).resolve().parent
-    files=['engine.py','vault.py','web_server.py','web/app.js','web/app.css','web/vault.js',
+    files=['engine.py','reply_language.py','tanglish.py','vault.py','web_server.py','web/app.js','web/app.css','web/vault.js',
            'web/scenery.js','web/index.html','web/icon.svg']
     with output.open('wb') as out:
         out.write(b'#!/usr/bin/env python3\n')

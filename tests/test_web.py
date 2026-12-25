@@ -163,3 +163,11 @@ class BrowserTests(TestCase):
                     self.assertTrue(events[-1]["done"])
                     self.assertEqual("".join(i.get("text","") for i in events),"Vanakkam!")
                     self.assertFalse(server.WORK)
+                with mock.patch("engine.chat") as model:
+                    code,raw=request("POST","/api/chat",{"id":"b"*24,"model":"demo","turns":[
+                        {"role":"user","text":"DNS na enna?"}],"prefs":{"language":"Auto"}})
+                    self.assertEqual(code,200)
+                    events=list(map(json.loads,raw.splitlines()))
+                    self.assertEqual(events[-1]["result"]["source"],"Tanglish guide")
+                    self.assertIn("IP address",events[0]["text"])
+                    model.assert_not_called()

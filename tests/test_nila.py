@@ -12,7 +12,7 @@ import zipfile
 
 os.environ["QT_QPA_PLATFORM"]="offscreen"
 from PyQt6.QtCore import QTimer, Qt
-from PyQt6.QtWidgets import QApplication, QDialog, QFileDialog, QPushButton, QMessageBox
+from PyQt6.QtWidgets import QApplication, QCheckBox, QDialog, QFileDialog, QPushButton, QMessageBox
 from PyQt6.QtGui import QFont, QImage
 from PyQt6.QtTest import QTest
 import engine, vault, nila, kali_guide, coding, tool_setup
@@ -559,6 +559,46 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(w.prompt.toPlainText(),"Wait for me")
             self.wait_for(lambda:not w.busy)
             self.assertFalse(w.data["chats"])
+
+    def test_fast_preferences_and_local_guide(self):
+        w=self.ui
+        w.set_language("Tanglish")
+        w.new()
+        with mock.patch("engine.chat") as model:
+            w.prompt.setPlainText("SSD na enna?")
+            w.send()
+            self.wait_for(lambda:not w.busy)
+            answer=w.convo["turns"][-1]
+            self.assertEqual(answer["model"],"Tanglish guide")
+            self.assertIn("storage",answer["text"])
+            model.assert_not_called()
+            self.assertEqual(w.prefs["model"],engine.SMALL)
+        changes=[]
+        def toggle():
+            d=APP.activeModalWidget()
+            try:
+                boxes=d.findChildren(QCheckBox)
+                fast=next(b for b in boxes if b.text()=="Fast chat")
+                think=next(b for b in boxes if "thinking" in b.text())
+                changes.append((fast.isChecked(),think.isChecked()))
+                think.click()
+                changes.append((fast.isChecked(),think.isChecked()))
+                fast.click()
+                changes.append((fast.isChecked(),think.isChecked()))
+                fast.click()
+                next(b for b in d.findChildren(QPushButton) if b.text().strip()=="Save").click()
+            finally:
+                if d.isVisible():
+                    d.reject()
+        QTimer.singleShot(80,toggle)
+        w.settings()
+        self.assertEqual(changes,[(True,False),(False,True),(True,False)])
+        self.assertFalse(w.prefs["fast"])
+        with mock.patch("engine.chat",return_value={}) as model:
+            w.prompt.setPlainText("SSD na enna?")
+            w.send()
+            self.wait_for(lambda:not w.busy)
+            model.assert_called_once()
 
     def test_dialogs(self):
         for open_d in (self.ui.settings,self.ui.model_dialog,self.ui.notes,self.ui.guide):
