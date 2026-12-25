@@ -1,5 +1,5 @@
 Package: nila-desktop
-Version: 1.2.0
+Version: 1.3.0
 Section: utils
 Priority: optional
 Architecture: all
@@ -10,4 +10,4 @@ Description: Private Ollama chat for a single Google account
  A Kali desktop application with Firebase sign-in and history sync,
  a Kali tool guide, local code review, interactive coding agents,
  file analysis, optional dictation and a local ComfyUI integration.
- Ollama, coding CLIs and model weights are installed separately.
+ Guided setup installs optional coding CLIs, Ollama and a local model.

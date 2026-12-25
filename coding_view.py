@@ -65,6 +65,8 @@ class CodingDialog(QDialog):
         top = box("h", gap=10)
         top.addWidget(mark("code", 30))
         top.addWidget(label("Coding agents", 32, INK, False, True), 1)
+        self.bundle = btn("  Install All","download",self.install_bundle,"primary","Review tools before installing")
+        top.addWidget(self.bundle)
         self.setup = btn("  Models && setup","model",self.setup_models,"soft")
         top.addWidget(self.setup)
         self.reload = btn("  Refresh","again",self.refresh,"soft")
@@ -394,6 +396,12 @@ class CodingDialog(QDialog):
         self.selection.setText(f"Ask Nila  ·  {len(self.selected)} of 4 files checked" if self.root else "Recent folders stay in this session.")
         self.clear_files.setVisible(bool(self.selected))
 
+    def install_bundle(self):
+        if self.access():
+            self.owner.install_tools()
+            if self.alive:
+                self.refresh()
+
     def setup_models(self):
         if self.access():
             self.owner.model_dialog()
@@ -405,6 +413,7 @@ class CodingDialog(QDialog):
         self.generation += 1
         token = self.generation
         self.bins = coding.installed()
+        self.bundle.setText("  Setup progress" if self.owner.setup_view and self.owner.setup_view.session else "  Install All")
         if self.root:
             checked = [item.data(0,ROLE) for item in self.selected]
             self.selected.clear()
@@ -446,7 +455,7 @@ class CodingDialog(QDialog):
             if names:
                 self.inspect_model(self.model.currentText())
             else:
-                self.model_info.setText("Open Models & setup to install or start Ollama." if error else
+                self.model_info.setText("Choose Install All for guided setup, or start Ollama in Models & setup." if error else
                                         "Open Models & setup to download a local model.")
                 self.update_terminal()
         self.work(lambda *_:coding.local_models(),loaded)
@@ -489,11 +498,11 @@ class CodingDialog(QDialog):
         self.copy.setEnabled(bool(name and self.ready))
         reason = ""
         if not self.bins["ollama"]:
-            reason = "Ollama is missing. Install it in Models & setup."
+            reason = "Ollama is missing. Choose Install All to review the downloads."
         elif not self.bins["x-terminal-emulator"]:
             reason = "A terminal emulator is required for agent sessions."
         elif not self.bins[key] and not agent.setup_prompt:
-            reason = "Install "+agent.title+" CLI from the setup guide, then click Refresh."
+            reason = "Choose Install All to install "+agent.title+" or open the setup guide."
         elif not self.root or not self.root.is_dir():
             reason = "Open a project folder to start "+agent.title+"."
         elif not self.ready or not self.supports_tools:
@@ -573,7 +582,7 @@ class CodingDialog(QDialog):
         self.message()
 
     def lock_controls(self,busy,launching=False):
-        for widget in [self.setup,self.reload,self.open_folder,self.create_folder,self.tree,
+        for widget in [self.bundle,self.setup,self.reload,self.open_folder,self.create_folder,self.tree,
                        self.clear_files,self.reset,self.question,self.pages.widget(0),*self.actions]:
             widget.setEnabled(not busy)
         self.forget.setEnabled(not busy and bool(self.root))

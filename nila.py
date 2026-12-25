@@ -25,6 +25,7 @@ import engine
 import kali_guide
 from guide_view import GuideDialog
 from coding_view import CodingDialog
+from setup_view import SetupDialog
 import vault
 from look import (C, LEFT, RIGHT, TOP, INK, SUN, PAPER, MUTED, EXPAND, QSS, Scene, mark,
                   box, frame, label, btn, icon, shadow, scroll, clear, dialog)
@@ -260,6 +261,7 @@ class Workspace(Scene):
         self.agent_name="claude"
         self.agent_model=""
         self.agent_view=None
+        self.setup_view=None
         self.kali_index=self.kali_job=self.kali_view=self.kali_stamp=None
         self.kali_error=None
         self.kali_timer=QTimer(self)
@@ -425,7 +427,7 @@ class Workspace(Scene):
         self.new()
         def notice(error):
             if error and not self.data["chats"]:
-                self.toast("Browse Kali tools offline after sign-in. Open Set up Ollama for AI replies.",12000)
+                self.toast("For one-click setup, open Coding agents and choose Install All.",12000)
             elif not self.models and not self.data["chats"]:
                 self.toast("Open Get a model, then choose qwen3:1.7b to start chatting.",12000)
         self.refresh(notice)
@@ -483,6 +485,16 @@ class Workspace(Scene):
             update(index)
         self.kali_job=self.work(lambda emit,stop:kali_guide.scan(stop=stop,partial=emit),finished,update)
         update(None)
+
+    def install_tools(self):
+        if self.closed:
+            return
+        if self.account.expiry<=time.time():
+            return self.check_session()
+        if not self.setup_view:
+            self.setup_view=SetupDialog(self)
+        if not self.setup_view.isVisible():
+            self.setup_view.present()
 
     def coding_agents(self):
         if self.closed or self.agent_view:
@@ -1007,6 +1019,9 @@ class Workspace(Scene):
         picture=self.mode=="image"
         if picture and self.attach:
             return self.toast("Image creation accepts text only. Remove attachments or switch to Chat.")
+        if not picture and not self.attach and question.casefold()=="/setup":
+            self.prompt.clear()
+            return self.install_tools()
         if not picture and not self.attach and question.casefold() in ("/agents","/agent"):
             self.prompt.clear()
             return self.coding_agents()
@@ -1174,6 +1189,8 @@ class Workspace(Scene):
         self.work(lambda *_:engine.available(),done)
 
     def model_dialog(self):
+        if self.setup_view and self.setup_view.session:
+            return self.install_tools()
         d,l=dialog(self,"Models & tools",515)
         d.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose,False)
         status=label("Checking local Ollama…",15,MUTED,True,False,True)
@@ -1223,6 +1240,10 @@ class Workspace(Scene):
         start=btn("Start Ollama" if shutil.which("ollama") else "Install Ollama",None,restart,"primary")
         r.addWidget(start)
         r.addWidget(btn("  Refresh","again",lambda:self.refresh(changed),"soft"))
+        def all_tools():
+            d.accept()
+            self.install_tools()
+        r.addWidget(btn("  Install All","download",all_tools,"soft","Review Ollama, the coding model and four agents"))
         l.addLayout(r)
         l.addWidget(line())
         l.addWidget(label("Suggested downloads",18,INK,True))
@@ -1376,6 +1397,8 @@ class Workspace(Scene):
     def shutdown(self):
         self.closed=True
         self.agent_folders.clear()
+        if self.setup_view:
+            self.setup_view.shutdown()
         self.kali_timer.stop()
         self.kali_index=None
         self.autosave.stop()

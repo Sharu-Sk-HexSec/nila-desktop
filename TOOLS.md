@@ -1,9 +1,15 @@
+## Install All
+
+Enter **/setup** in a desktop chat or select **Coding agents → Install All**. Review the checklist for Ollama, Qwen 3.5 4B, Claude Code, Codex CLI, OpenCode and Droid. Already installed tools are skipped. The local model alone needs about 4 GB of downloads. Check the official sources with the globe buttons.
+
+Click **Install All** to start, or uncheck items and click **Install selected**. Keep the terminal open and review any system prompts there. You can choose **Run in background**, return with **/setup**, stop after the current step or retry failed items. Installed tools remain on your computer. Setup does not include paid model access.
+
 ## Coding agents
 
 Open **Coding agents** or press **Ctrl+Shift+A**. Open an existing project or create one with **New**. Choose **Models & setup** to install or start Ollama. Select a local model. A model with tool support such as **qwen3.5:4b** is needed for an agent.
 
 - **Ask Nila** answers in a temporary panel without running code. Check up to four text files, or paste a terminal error. Review files for secrets first. Only excerpts are sent to the local model. Close the panel to discard the conversation.
-- **Agent terminal** opens Claude Code, Codex, OpenCode or Droid. Click **Setup guide** for the selected CLI, then **Refresh**. Click **Review launch**, check the folder and command, then **Open terminal**. Enter the task there.
+- **Agent terminal** opens Claude Code, Codex, OpenCode or Droid. Use **Install All** or the **Setup guide** for a missing CLI, then **Refresh**. Click **Review launch**, check the folder and command, then **Open terminal**. Enter the task there.
 
 The agent can access files beyond your selection and project, run commands, use online services and retain its own records. Review its prompts and close the terminal separately when you finish. Nila sign-out leaves that terminal open.
 

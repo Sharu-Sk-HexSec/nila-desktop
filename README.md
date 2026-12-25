@@ -12,7 +12,7 @@ Run `python3 web_server.py` in this folder to open [Nila Web](http://localhost:1
 
 ```bash
 cd ~/Downloads
-sudo apt install ./Nila-Desktop-1.2.0.deb
+sudo apt install ./Nila-Desktop-1.3.0.deb
 nila-desktop
 ```
 
@@ -25,10 +25,26 @@ nila-desktop
 ```
 
 1. Click **Continue with Google** and select the Google account that owns the Firebase project. Sign-in requires internet access. Allow pop-ups for the temporary localhost page if prompted. Close the browser tab after signing in.
-2. Open **Models & tools**. If Ollama is missing, click **Install Ollama** and review the terminal prompt. The [official Linux installer](https://docs.ollama.com/linux) may request `sudo` and create a system service. Enter your password only in your own terminal. If the terminal fails to open, run `bash /usr/share/nila-desktop/setup-ollama.sh` for the installed package or `bash setup-ollama.sh` from this folder.
-3. Click **Refresh**. If the service is stopped, click **Start Ollama**, then **Refresh** again.
-4. Download **Chat · qwen3:1.7b** (about 1.4 GB) or select an existing local chat model. Click **Done**. The first reply may take a little longer while Ollama loads the model.
-5. Choose **Auto**, **Tanglish**, **Tamil** or **English** for replies. Try “What is a subnet mask? Explain it with a simple example.” To reopen the app, search for **Nila Desktop** in the applications menu.
+2. For coding, type `/setup` in the chat box. You can also open **Coding agents → Install All** or **Models & tools → Install All**. Check the list, then click **Install All** to start. For a smaller chat-only setup use **Models & tools → Install Ollama**, refresh and download **Chat · qwen3:1.7b** instead.
+3. After setup, open **Models & tools**. If the service is stopped, click **Start Ollama**, then **Refresh**. Select a local model and click **Done**.
+4. Choose **Auto**, **Tanglish**, **Tamil** or **English**. Try “What is a subnet mask? Explain it with a simple example.” To reopen the app, search for **Nila Desktop** in the applications menu.
+
+## Install All
+
+Nila Desktop 1.3.0 checks the commands on this computer and asks local Ollama which models are available. Opening the panel only checks status. Already installed items are skipped. Uncheck anything you want to leave out and choose **Install selected**. You can use the globe beside each item to review its source.
+
+| Component | Installer or model |
+| --- | --- |
+| [Ollama](https://docs.ollama.com/linux) | Official Linux installer. It may request sudo and create a system service. |
+| [Qwen 3.5](https://ollama.com/library/qwen3.5:4b) | Local `qwen3.5:4b` download through Ollama, about 4 GB. |
+| [Claude Code](https://code.claude.com/docs/en/setup) | Anthropic's native installer |
+| [Codex CLI](https://developers.openai.com/codex/cli/) | OpenAI's standalone Linux installer |
+| [OpenCode](https://opencode.ai/docs/) | OpenCode's Linux installer |
+| [Droid](https://docs.ollama.com/integrations/droid) | Factory's CLI installer |
+
+**During setup.** Keep the terminal open. Nila downloads the official installer scripts over HTTPS and runs them one at a time. They can modify your PATH and download additional software. Allow extra space beyond the model size. Enter your password only at an expected system prompt in the terminal. If needed, the model download starts Ollama on the loopback interface. The service can keep running after you close Nila. The installer does not launch any coding agents, sign you into them or provide paid accounts.
+
+**Progress and retry.** Use **Run in background** to return to Nila, then type `/setup` to see progress again. **Stop after this step** leaves completed installations in place. Ctrl+C in the terminal interrupts the current installer. Signing out cancels queued steps while the current step can still finish. Failed steps appear in the panel. Review the terminal message and click **Retry selected**. If the model could not be checked, start Ollama and choose **Check again**. Existing binaries are detected by name. Check their versions separately if a command is outdated.
 
 ## Features
 
@@ -53,16 +69,9 @@ This panel sends your question, recent panel messages and excerpts from checked 
 
 ### Open a coding agent in a terminal
 
-1. Pick a local model with tool support. Select an agent and use **Setup guide** for its installation instructions. Choose **Refresh** after installing a command-line tool.
+1. Pick a local model with tool support. Select an agent. If it is missing, use **Install All** or open its **Setup guide** for a manual installation. Choose **Refresh** after installing a command-line tool.
 2. Select **Review launch**. Verify the folder and exact command. Click **Open terminal** to start the interactive session. Enter your task in the terminal, for example “Explain the project structure before changing any files.”
 3. Review the agent's permission prompts and any proposed changes. Exit the agent and close the terminal when done.
-
-| Agent | First use |
-| --- | --- |
-| [Claude Code](https://docs.ollama.com/integrations/claude-code) | Ollama can offer to install the CLI in the terminal. |
-| [Codex](https://docs.ollama.com/integrations/codex) | Install Codex CLI first. |
-| [OpenCode](https://docs.ollama.com/integrations/opencode) | Ollama can offer to install the CLI in the terminal. |
-| [Droid](https://docs.ollama.com/integrations/droid) | Install the Droid CLI first. |
 
 Nila uses [Ollama's launcher](https://docs.ollama.com/cli) with the selected local model. The package does not include these external tools, model weights or paid model access. When the launcher is unavailable, check that Ollama is up to date and that `x-terminal-emulator` works.
 
@@ -160,6 +169,6 @@ python3 -m unittest discover -s tests -v
 node tests/web_ui.cjs
 ```
 
-Tests use temporary local profiles and simulated Ollama, ComfyUI and Firebase responses. They do not sign in or download models. The desktop application requires no public hosting.
+Tests use temporary local profiles, harmless installer fixtures and simulated Ollama, ComfyUI and Firebase responses. They do not sign in or download models. The desktop application requires no public hosting.
 
 To remove the installed launcher and program, run **sudo apt remove nila-desktop**. This leaves the encrypted user profile, Firebase data, optional tools, Ollama and downloaded models in place.

@@ -15,7 +15,7 @@ from PyQt6.QtCore import QTimer, Qt
 from PyQt6.QtWidgets import QApplication, QDialog, QFileDialog, QPushButton, QMessageBox
 from PyQt6.QtGui import QFont, QImage
 from PyQt6.QtTest import QTest
-import engine, vault, nila, kali_guide, coding
+import engine, vault, nila, kali_guide, coding, tool_setup
 
 APP=QApplication.instance() or QApplication([])
 font=QFont("Lato")
@@ -237,6 +237,81 @@ class DesktopTests(unittest.TestCase):
         d.show()
         self.wait_for(lambda:d.ready)
         return d
+
+    def setup_panel(self,installed=()):
+        view=nila.SetupDialog(self.ui)
+        self.ui.setup_view=view
+        with mock.patch("tool_setup.inventory",return_value={k:k in installed for k in tool_setup.ITEMS}):
+            view.inspect()
+            view.show()
+            self.wait_for(lambda:not view.checking)
+        return view
+
+    def test_install_all_needs_a_click_and_respects_selection(self):
+        with mock.patch("tool_setup.Session") as runner:
+            view=self.setup_panel(["droid"])
+            self.assertFalse(view.checks["droid"].isEnabled())
+            self.assertEqual(view.selected(),["ollama","model","claude","codex","opencode"])
+            view.checks["ollama"].click()
+            self.assertNotIn("model",view.selected())
+            view.checks["model"].click()
+            self.assertIn("ollama",view.selected())
+            view.checks["opencode"].click()
+            runner.assert_not_called()
+            job=runner.return_value
+            job.states={"ollama":"installed","model":"installed","claude":"installed","codex":"failed"}
+            job.read.return_value=True
+            view.start.click()
+            runner.assert_called_once_with(["ollama","model","claude","codex"])
+            view.tick()
+            self.assertEqual(view.selected(),["codex"])
+            self.assertIn("Retry",view.start.text())
+            job.states={"codex":"installed"}
+            view.start.click()
+            self.assertEqual(runner.call_args.args[0],["codex"])
+            view.tick()
+            self.assertEqual(view.selected(),[])
+            self.assertFalse(view.start.isEnabled())
+            self.assertFalse(self.ui.data["chats"])
+            view.reject()
+
+    def test_setup_background_stop_and_logout(self):
+        view=self.setup_panel()
+        with mock.patch("tool_setup.Session") as runner:
+            job=runner.return_value
+            job.states={"ollama":"running","model":"waiting"}
+            job.read.return_value=False
+            view.start.click()
+            view.tick()
+            self.assertEqual(view.tags["ollama"].text(),"In terminal")
+            view.close_button.click()
+            self.assertFalse(view.isVisible())
+            self.assertTrue(view.timer.isActive())
+            view.stop()
+            job.stop.assert_called_once()
+            self.ui.logout()
+            job.close.assert_called_once()
+            self.assertFalse(view.timer.isActive())
+
+    def test_setup_entry_points_and_already_installed(self):
+        seen=[]
+        def close_panel():
+            view=self.ui.setup_view
+            if view and view.isVisible():
+                seen.append(view.start.isEnabled())
+                view.reject()
+        with mock.patch("tool_setup.inventory",return_value=dict.fromkeys(tool_setup.ITEMS,True)), \
+                mock.patch("tool_setup.Session") as runner:
+            self.ui.prompt.setPlainText("/setup")
+            QTimer.singleShot(120,close_panel)
+            self.ui.send()
+            self.assertEqual(self.ui.prompt.toPlainText(),"")
+            d=self.open_agents()
+            QTimer.singleShot(120,close_panel)
+            d.bundle.click()
+            d.reject()
+            self.assertEqual(seen,[False,False])
+            runner.assert_not_called()
 
     def test_agent_sidebar_and_offline(self):
         w=self.ui

@@ -10,7 +10,7 @@ install -m 644 package/control "$stage/DEBIAN/control"
 install -m 644 package/nila-desktop.desktop "$stage/usr/share/applications/"
 install -m 644 package/nila-desktop.svg "$stage/usr/share/icons/hicolor/scalable/apps/"
 install -m 755 start.sh "$stage/usr/bin/nila-desktop"
-install -m 644 nila.py look.py engine.py vault.py kali_guide.py guide_view.py coding.py coding_view.py README.md TOOLS.md "$stage/usr/share/nila-desktop/"
+install -m 644 nila.py look.py engine.py vault.py kali_guide.py guide_view.py coding.py coding_view.py tool_setup.py setup_view.py README.md TOOLS.md "$stage/usr/share/nila-desktop/"
 install -m 755 setup-ollama.sh enable-web.sh "$stage/usr/share/nila-desktop/"
 install -m 644 ui/login.html "$stage/usr/share/nila-desktop/ui/"
 if command -v desktop-file-validate >/dev/null; then
