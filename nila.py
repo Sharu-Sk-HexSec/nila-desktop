@@ -24,6 +24,7 @@ from engine import HOME, SMALL, VISION, LANGS, STYLES, Problem
 import engine
 import kali_guide
 from guide_view import GuideDialog
+from coding_view import CodingDialog
 import vault
 from look import (C, LEFT, RIGHT, TOP, INK, SUN, PAPER, MUTED, EXPAND, QSS, Scene, mark,
                   box, frame, label, btn, icon, shadow, scroll, clear, dialog)
@@ -255,6 +256,10 @@ class Workspace(Scene):
         self.attach_version=0
         self.pics={}
         self.models=[]
+        self.agent_folders=[]
+        self.agent_name="claude"
+        self.agent_model=""
+        self.agent_view=None
         self.kali_index=self.kali_job=self.kali_view=self.kali_stamp=None
         self.kali_error=None
         self.kali_timer=QTimer(self)
@@ -301,6 +306,8 @@ class Workspace(Scene):
         history.setMinimumHeight(65)
         s.addWidget(history,1)
         s.addWidget(line())
+        self.agent_button=btn("   Coding agents","code",self.coding_agents,"nav","Projects and coding tools  Ctrl+Shift+A")
+        s.addWidget(self.agent_button)
         self.kali_button=btn("   Kali tools","book",self.kali_tools,"nav","Browse local tools  Ctrl+Shift+K")
         s.addWidget(self.kali_button)
         s.addWidget(btn("   Models && tools","model",self.model_dialog,"nav"))
@@ -412,7 +419,7 @@ class Workspace(Scene):
         hint.setAlignment(C)
         panel.addWidget(hint)
         for seq,action in [("Ctrl+N",self.new),("Ctrl+B",self.collapse),("Ctrl+K",self.focus_search),
-                           ("Ctrl+Shift+K",self.kali_tools),
+                           ("Ctrl+Shift+A",self.coding_agents),("Ctrl+Shift+K",self.kali_tools),
                            ("Ctrl+O",self.browse),("Ctrl+,",self.settings),("Escape",self.cancel)]:
             QShortcut(QKeySequence(seq),self,activated=action)
         self.new()
@@ -476,6 +483,20 @@ class Workspace(Scene):
             update(index)
         self.kali_job=self.work(lambda emit,stop:kali_guide.scan(stop=stop,partial=emit),finished,update)
         update(None)
+
+    def coding_agents(self):
+        if self.closed or self.agent_view:
+            return
+        if self.account.expiry<=time.time():
+            return self.check_session()
+        if self.busy or self.recorder or not self.mic.isEnabled():
+            return self.toast("Finish the current reply or dictation first.")
+        d=self.agent_view=CodingDialog(self,combo)
+        d.exec()
+        self.agent_view=None
+        d.deleteLater()
+        if not self.closed:
+            self.prompt.setFocus()
 
     def kali_tools(self,group=0):
         if self.closed or self.kali_view:
@@ -986,6 +1007,9 @@ class Workspace(Scene):
         picture=self.mode=="image"
         if picture and self.attach:
             return self.toast("Image creation accepts text only. Remove attachments or switch to Chat.")
+        if not picture and not self.attach and question.casefold() in ("/agents","/agent"):
+            self.prompt.clear()
+            return self.coding_agents()
         local=""
         tools=[]
         explicit=self.mode=="Kali" or question.casefold().startswith("/tool ")
@@ -1217,8 +1241,10 @@ class Workspace(Scene):
                 cancel_download.hide()
                 self.refresh(changed)
             progress.setText("Connecting…")
-            self.download=self.work(lambda emit,stop:engine.pull(name,emit,stop),finished,progress.setText)
-        for model,t in [(SMALL,"Chat   ·   qwen3:1.7b   ·   1.4 GB"),(VISION,"Photos   ·   qwen3-vl:2b   ·   several GB")]:
+            self.download=self.work(lambda emit,stop:engine.pull(name,emit,stop,desktop=True),finished,progress.setText)
+        for model,t in [(SMALL,"Chat   ·   qwen3:1.7b   ·   1.4 GB"),
+                        (engine.CODER,"Coding   ·   qwen3.5:4b   ·   about 4 GB"),
+                        (VISION,"Photos   ·   qwen3-vl:2b   ·   several GB")]:
             b=btn("  "+t,"download",lambda n=model:download(n),"soft")
             b.setEnabled(False)
             pulls.append(b)
@@ -1349,6 +1375,7 @@ class Workspace(Scene):
 
     def shutdown(self):
         self.closed=True
+        self.agent_folders.clear()
         self.kali_timer.stop()
         self.kali_index=None
         self.autosave.stop()

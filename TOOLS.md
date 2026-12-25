@@ -1,3 +1,12 @@
+## Coding agents
+
+Open **Coding agents** or press **Ctrl+Shift+A**. Open an existing project or create one with **New**. Choose **Models & setup** to install or start Ollama. Select a local model. A model with tool support such as **qwen3.5:4b** is needed for an agent.
+
+- **Ask Nila** answers in a temporary panel without running code. Check up to four text files, or paste a terminal error. Review files for secrets first. Only excerpts are sent to the local model. Close the panel to discard the conversation.
+- **Agent terminal** opens Claude Code, Codex, OpenCode or Droid. Click **Setup guide** for the selected CLI, then **Refresh**. Click **Review launch**, check the folder and command, then **Open terminal**. Enter the task there.
+
+The agent can access files beyond your selection and project, run commands, use online services and retain its own records. Review its prompts and close the terminal separately when you finish. Nila sign-out leaves that terminal open.
+
 ## Kali tools
 
 Open **Kali tools** or press **Ctrl+Shift+K** to browse this computer’s package records. Search by tool name or purpose. Choose **Ask Nila in chat** and press Enter, or ask “Wireshark pathi sollu” in Chat. Use **/tool file** for an ambiguous name. Use **Refresh** after a package change.

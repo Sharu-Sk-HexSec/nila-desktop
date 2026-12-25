@@ -1,5 +1,5 @@
 Package: nila-desktop
-Version: 1.1.0
+Version: 1.2.0
 Section: utils
 Priority: optional
 Architecture: all
@@ -8,6 +8,6 @@ Depends: python3 (>= 3.10), python3-pyqt6, python3-cryptography, python3-google-
 Recommends: fonts-lato, fonts-liberation, fonts-noto-core, espeak-ng | espeak, pipewire-bin, x-terminal-emulator, python3-venv, python3-apt
 Description: Private Ollama chat for a single Google account
  A Kali desktop application with Firebase sign-in and history sync,
- a read-only Kali tool guide, file analysis, optional dictation
- and a local ComfyUI integration.
- Ollama and model weights are downloaded separately by the owner.
+ a Kali tool guide, local code review, interactive coding agents,
+ file analysis, optional dictation and a local ComfyUI integration.
+ Ollama, coding CLIs and model weights are installed separately.

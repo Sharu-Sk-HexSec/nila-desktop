@@ -12,7 +12,7 @@ Run `python3 web_server.py` in this folder to open [Nila Web](http://localhost:1
 
 ```bash
 cd ~/Downloads
-sudo apt install ./Nila-Desktop-1.1.0.deb
+sudo apt install ./Nila-Desktop-1.2.0.deb
 nila-desktop
 ```
 
@@ -37,11 +37,40 @@ nila-desktop
 - Drag in supported documents and pictures, paste a screenshot, chat with the selected local vision model and optionally create pictures through ComfyUI.
 - See the [tools guide](TOOLS.md) for image creation, microphone dictation and file limits. See [Web search and updates](#web-search-and-updates) for current information and version checks. No paid model API is required.
 - Ctrl+N starts a chat. Ctrl+K searches. Ctrl+B toggles the sidebar. Ctrl+O attaches files. Ctrl+, opens Settings. Shift+Enter adds a new line. Esc stops a reply.
-- ChatGPT-specific hosted models, voice calls, video generation, scheduled agents, connectors and managed deep research are not included. Nila never runs commands or programs written by the model.
+- ChatGPT-specific hosted models, voice calls, video generation, scheduled agents, connectors and managed deep research are not included. Nila chat displays suggested code without running it. External coding agents have their own permissions.
+
+## Coding agents on desktop
+
+After sign-in, click **Coding agents**, press **Ctrl+Shift+A** or type `/agents` in a desktop chat. Open a trusted project or use **New** to create a folder. Recent folders are kept for this sign-in session. The small close button beside **Project** forgets the folder and leaves its files intact.
+
+Use **Models & setup** to install or start Ollama and select an installed model. You can download [qwen3.5:4b](https://ollama.com/library/qwen3.5:4b) there if you want a model with tool support. Allow about 4 GB for the download and additional memory while it runs. For agents, Ollama recommends a [context window of at least 64K](https://docs.ollama.com/context-length). Increasing this setting uses more memory. Nila leaves the setting under your control.
+
+### Ask Nila about code or a terminal error
+
+Select **Ask Nila** for a temporary conversation with a local model. Check up to four UTF-8 text files, then click **Review code** or **Write tests** and edit the prompt before sending. For terminal help, choose **Terminal error** and paste the error without passwords or tokens. For example, ask “Indha Python error yen varudhu? Simple-a explain pannu.” Nila follows your reply language setting.
+
+This panel sends your question, recent panel messages and excerpts from checked files to local Ollama. It keeps these messages out of the main chat and Firebase backup. It never runs commands or edits files. Clearing the conversation or switching projects discards the panel history. Each file can be up to 1 MB. Excerpts come from the first 48,000 characters. The tree displays up to 500 entries per directory and skips hidden items, symlinks, common build folders and some sensitive filenames. Check files for secrets yourself before sending.
+
+### Open a coding agent in a terminal
+
+1. Pick a local model with tool support. Select an agent and use **Setup guide** for its installation instructions. Choose **Refresh** after installing a command-line tool.
+2. Select **Review launch**. Verify the folder and exact command. Click **Open terminal** to start the interactive session. Enter your task in the terminal, for example “Explain the project structure before changing any files.”
+3. Review the agent's permission prompts and any proposed changes. Exit the agent and close the terminal when done.
+
+| Agent | First use |
+| --- | --- |
+| [Claude Code](https://docs.ollama.com/integrations/claude-code) | Ollama can offer to install the CLI in the terminal. |
+| [Codex](https://docs.ollama.com/integrations/codex) | Install Codex CLI first. |
+| [OpenCode](https://docs.ollama.com/integrations/opencode) | Ollama can offer to install the CLI in the terminal. |
+| [Droid](https://docs.ollama.com/integrations/droid) | Install the Droid CLI first. |
+
+Nila uses [Ollama's launcher](https://docs.ollama.com/cli) with the selected local model. The package does not include these external tools, model weights or paid model access. When the launcher is unavailable, check that Ollama is up to date and that `x-terminal-emulator` works.
+
+**Agent permissions.** The checkboxes only select files for **Ask Nila**. An external agent runs as your Linux user and can read other files, edit code, execute commands and use online services according to its configuration. It can keep its own history. Nila passes the project directory and launch arguments without forwarding your chat. Signing out of Nila does not terminate the separate terminal. The web app has no agent launcher or project file browser.
 
 ## Kali tools on this PC
 
-Nila Desktop 1.1.0 builds a searchable guide in the background after you sign in. Open **Kali tools** in the sidebar, press **Ctrl+Shift+K** or type `/tools`. Search by name, package or purpose. The filters show all known Kali entries, installed tools, entries missing from dpkg, or every installed package. Choose **Ask Nila in chat** to prepare a question. Press Enter to send it.
+Nila Desktop builds a searchable guide in the background after you sign in. Open **Kali tools** in the sidebar, press **Ctrl+Shift+K** or type `/tools`. Search by name, package or purpose. The filters show all known Kali entries, installed tools, entries missing from dpkg, or every installed package. Choose **Ask Nila in chat** to prepare a question. Press Enter to send it.
 
 Try these in a desktop chat with **Web** off.
 
@@ -128,6 +157,7 @@ Use **Temporary** for an unsaved chat without memory. Wait for **Synced** before
 
 ```bash
 python3 -m unittest discover -s tests -v
+node tests/web_ui.cjs
 ```
 
 Tests use temporary local profiles and simulated Ollama, ComfyUI and Firebase responses. They do not sign in or download models. The desktop application requires no public hosting.

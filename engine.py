@@ -16,6 +16,7 @@ OLLAMA = "http://127.0.0.1:11434"
 COMFY = "http://127.0.0.1:8188"
 SMALL = "qwen3:1.7b"
 VISION = "qwen3-vl:2b"
+CODER = "qwen3.5:4b"
 HOME = Path.home() / ".local/share/nila"
 LIMIT = 12 * 1024 * 1024
 TEXT_LIMIT = 48_000
@@ -74,9 +75,9 @@ def available():
             and "embed" not in m["name"].lower()]
 
 
-def pull(name, emit, stop):
-    if name not in (SMALL, VISION):
-        raise Problem("Only the two suggested downloads are supported here.")
+def pull(name, emit, stop, *, desktop=False):
+    if name not in (SMALL, VISION) and not (desktop and name==CODER):
+        raise Problem("Select one of the suggested downloads.")
     with call(OLLAMA + "/api/pull", {"model": name, "stream": True}, 300) as reply:
         for line in reply:
             if stop.is_set():

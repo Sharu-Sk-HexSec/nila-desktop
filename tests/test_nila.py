@@ -12,10 +12,10 @@ import zipfile
 
 os.environ["QT_QPA_PLATFORM"]="offscreen"
 from PyQt6.QtCore import QTimer, Qt
-from PyQt6.QtWidgets import QApplication, QDialog, QFileDialog, QPushButton
+from PyQt6.QtWidgets import QApplication, QDialog, QFileDialog, QPushButton, QMessageBox
 from PyQt6.QtGui import QFont, QImage
 from PyQt6.QtTest import QTest
-import engine, vault, nila, kali_guide
+import engine, vault, nila, kali_guide, coding
 
 APP=QApplication.instance() or QApplication([])
 font=QFont("Lato")
@@ -225,6 +225,174 @@ class DesktopTests(unittest.TestCase):
         w.logout()
         self.assertIsInstance(self.window.centralWidget(),nila.Login)
         self.assertIsNone(self.account.cipher)
+
+    def open_agents(self,tools=True):
+        bins = {n:"/usr/bin/"+n for n in (*coding.AGENTS,"ollama","x-terminal-emulator")}
+        for setting in (mock.patch("coding.installed",return_value=bins),
+                        mock.patch("coding.check_model",return_value=tools),
+                        mock.patch("coding.local_models",return_value=[engine.CODER,engine.SMALL])):
+            setting.start()
+            self.addCleanup(setting.stop)
+        d=nila.CodingDialog(self.ui,nila.combo)
+        d.show()
+        self.wait_for(lambda:d.ready)
+        return d
+
+    def test_agent_sidebar_and_offline(self):
+        w=self.ui
+        state=[]
+        def close():
+            view=w.agent_view
+            if view:
+                state.append((view.model.count(),view.launch.isEnabled(),view.ask.isEnabled()))
+                view.reject()
+        with mock.patch("coding.local_models",side_effect=engine.Problem("Offline")),mock.patch("coding.launch") as start:
+            QTimer.singleShot(120,close)
+            w.agent_button.click()
+            w.models=[]
+            w.prompt.setPlainText("/agents")
+            QTimer.singleShot(120,close)
+            w.send()
+            self.assertEqual(state,[(0,False,False)]*2)
+            self.assertIsNone(w.agent_view)
+            start.assert_not_called()
+
+    def test_launch_requires_confirmation_and_rechecks_model(self):
+        d=self.open_agents()
+        root=Path(self.dir.name)
+        self.assertFalse(d.launch.isEnabled())
+        d.use_project(root)
+        self.assertEqual(d.recent.currentText(),root.name)
+        self.assertEqual(d.model.currentText(),engine.CODER)
+        d.agents["codex"].click()
+        self.assertEqual(d.preview.text(),"ollama launch codex --model "+engine.CODER)
+        with mock.patch("coding.launch") as start:
+            with mock.patch.object(d,"approve",return_value=False):
+                d.launch.click()
+                start.assert_not_called()
+            with mock.patch.object(d,"approve",return_value=True):
+                d.launch.click()
+                self.wait_for(lambda:d.request is None)
+                start.assert_called_once_with("codex",engine.CODER,root)
+                with mock.patch("coding.local_models",return_value=[]):
+                    d.launch.click()
+                    self.wait_for(lambda:d.request is None)
+                self.assertEqual(start.call_count,1)
+                self.assertFalse(d.launch.isEnabled())
+        d.reject()
+        self.assertNotIn(str(root),json.dumps(self.ui.data))
+
+    def test_ask_nila_checked_files_temporary_and_local(self):
+        w=self.ui
+        w.set_language("Tanglish")
+        w.prompt.setPlainText("Keep my draft")
+        d=self.open_agents(tools=False)
+        root=Path(self.dir.name)/"demo"
+        (root/"src").mkdir(parents=True)
+        (root/"src/app.py").write_text("x = 3")
+        (root/"not-selected.txt").write_text("unrelated")
+        (root/".env").write_text("private")
+        d.use_project(root)
+        self.assertFalse(d.launch.isEnabled())
+        folder=d.tree.topLevelItem(0)
+        folder.setExpanded(True)
+        folder.child(0).setCheckState(0,Qt.CheckState.Checked)
+        self.assertEqual(d.pages.currentIndex(),1)
+        d.refresh()
+        self.wait_for(lambda:d.ready)
+        self.assertEqual(len(d.selected),1)
+        d.actions[0].click()
+        def chat(model,turns,files,prefs,emit,stop):
+            emit("A simple assignment.")
+            return {}
+        with mock.patch("engine.chat",side_effect=chat) as agent:
+            d.ask.click()
+            self.wait_for(lambda:d.request is None)
+            model,_,files,prefs=agent.call_args.args[:4]
+            self.assertEqual(model,engine.CODER)
+            self.assertFalse(prefs["web"])
+            self.assertFalse(prefs["memory"])
+            self.assertEqual(prefs["language"],"Tanglish")
+            self.assertEqual([f["name"] for f in files],["src/app.py"])
+            self.assertIn("A simple assignment.",d.output.toPlainText())
+            self.assertFalse(w.data["chats"])
+        d.uncheck()
+        self.assertEqual(d.selected,[])
+        d.use_project(root/"src")
+        self.assertEqual(d.history,[])
+        self.assertFalse(d.output.toPlainText())
+        d.remove_project()
+        self.assertTrue((root/"src/app.py").exists())
+        self.assertEqual(d.root,root)
+        self.assertEqual(w.prompt.toPlainText(),"Keep my draft")
+        d.reject()
+
+    def test_agent_confirmation_shows_scope_and_defaults_to_cancel(self):
+        d=self.open_agents()
+        root=Path(self.dir.name)
+        d.use_project(root)
+        observed=[]
+        def dismiss():
+            prompt=APP.activeModalWidget()
+            if isinstance(prompt,QMessageBox):
+                observed.append((prompt.informativeText(),prompt.defaultButton()==prompt.button(QMessageBox.StandardButton.Cancel)))
+                prompt.reject()
+        with mock.patch("coding.launch") as start:
+            QTimer.singleShot(80,dismiss)
+            d.launch.click()
+            start.assert_not_called()
+        detail,defaults_to_cancel=observed[0]
+        self.assertTrue(defaults_to_cancel)
+        self.assertIn(str(root),detail)
+        self.assertIn("ollama launch claude --model "+engine.CODER,detail)
+        self.assertIn("online services",detail)
+        d.reject()
+
+    def test_ask_nila_local_api_payload(self):
+        d=self.open_agents()
+        root=Path(self.dir.name)
+        (root/"main.py").write_text("value = 15")
+        (root/"extra.txt").write_text("unselected-file-contents")
+        d.use_project(root)
+        d.tree.findItems("main.py",Qt.MatchFlag.MatchExactly)[0].setCheckState(0,Qt.CheckState.Checked)
+        d.question.setPlainText("Explain this line")
+        stream=io.BytesIO(b'{"message":{"content":"It assigns 15."},"done":true}\n')
+        with mock.patch("engine.available",return_value=[engine.CODER]), \
+                mock.patch("engine.read_json",return_value={"capabilities":["tools"]}), \
+                mock.patch("engine.call",return_value=stream) as call, mock.patch("engine.search") as web:
+            d.ask.click()
+            self.wait_for(lambda:d.request is None)
+            endpoint,body,_=call.call_args.args
+            self.assertEqual(endpoint,engine.OLLAMA+"/api/chat")
+            self.assertEqual(body["model"],engine.CODER)
+            sent=json.dumps(body)
+            self.assertIn("value = 15",sent)
+            self.assertNotIn("unselected-file-contents",sent)
+            self.assertNotIn(str(root),sent)
+            self.assertIn("It assigns 15.",d.output.toPlainText())
+            web.assert_not_called()
+        d.reject()
+
+    def test_agent_stop_and_signout(self):
+        d=self.open_agents()
+        d.use_project(Path(self.dir.name))
+        d.tabs.button(1).click()
+        d.question.setPlainText("Help me interpret this error")
+        active=threading.Event()
+        def wait_for_stop(*args):
+            active.set()
+            args[-1].wait(2)
+            args[-2]("Late token")
+        with mock.patch("engine.chat",side_effect=wait_for_stop):
+            d.ask.click()
+            self.wait_for(active.is_set)
+            d.ask.click()
+            self.wait_for(lambda:not d.pending)
+            self.assertNotIn("Late token",d.output.toPlainText())
+            self.assertFalse(d.history)
+        self.ui.logout()
+        self.assertFalse(self.ui.agent_folders)
+        self.assertFalse(d.alive)
 
     def test_kali_dialog_and_local_chat(self):
         w=self.ui
